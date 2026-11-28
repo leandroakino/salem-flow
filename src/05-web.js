@@ -52,6 +52,9 @@ function renderLogin(){
       <button class="btn primary lg" data-act="w-login">Entrar</button>
       <button class="btn" data-act="w-forgot">Esqueci minha senha</button>
       <button class="btn" data-act="w-first">Primeira configuração do sistema</button></div>`;
+    const em=$('#w-email'), pw=$('#w-pw');
+    em.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); pw.focus(); } });
+    pw.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.repeat){ e.preventDefault(); const b=$('[data-act="w-login"]'); if(b) b.click(); } });
     return;
   }
   if(!loaded.users||webBusy){ v.innerHTML='<div class="center card"><h2>Conectando…</h2><p class="muted" id="ld">Carregando os dados da floricultura.</p></div>'; return; }
@@ -116,6 +119,7 @@ async function createStaff(role,title,okLabel){
   const fields=[{id:'name',label:'Nome',type:'text',required:true},{id:'email',label:'Usuário para entrar (ex.: ana) — ou um e-mail',type:'text',required:true},{id:'pw',label:'Senha inicial (mínimo 6 caracteres)',type:'password',required:true}];
   if(!role) fields.splice(1,0,{id:'role',label:'Perfil',type:'select',options:Object.entries(ROLES).map(([v,l])=>({v,l})),value:'atendimento'});
   const v=await ask({title,ok:okLabel,note:'A pessoa entra com este usuário e senha e pode trocar a senha depois em "Alterar senha".',fields}); if(!v) return;
+  if(!isAdm()) throw new Error('Só o administrador pode cadastrar usuários. Entre como administrador e tente de novo.');
   const n=v.name.trim(); if(!n) return; if(dupName(n)) throw new Error('Já existe um usuário com este nome'); if(v.pw.length<6) throw new Error('A senha precisa ter pelo menos 6 caracteres');
   const aux=W.createClient(W.url,W.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'sb-aux'}});
   const mail=loginEmail(v.email); if(!v.email.trim()||mail.startsWith('@')) throw new Error('Informe um usuário válido');
@@ -123,7 +127,7 @@ async function createStaff(role,title,okLabel){
   const r=await aux.auth.signUp({email:mail,password:v.pw}); if(r.error) fail(r.error);
   if(!r.data.user||!r.data.user.id) throw new Error('Não consegui criar o acesso');
   const rl=role||v.role;
-  await put('users','u'+uid(),{name:n,role:rl,active:true,authId:r.data.user.id,email:mail,login:mail.endsWith(LOGIN_DOM)?mail.slice(0,-LOGIN_DOM.length):mail});
+  try{ await put('users','u'+uid(),{name:n,role:rl,active:true,authId:r.data.user.id,email:mail,login:mail.endsWith(LOGIN_DOM)?mail.slice(0,-LOGIN_DOM.length):mail}); }catch(e){ throw new Error('O acesso "'+mail.replace(LOGIN_DOM,'')+'" foi criado, mas o cadastro não foi gravado. Avise o suporte antes de tentar de novo.'); }
   await logEv('Usuário criado',n+' ('+ROLES[rl]+')'); toast(n+' cadastrado');
 }
 H['u-new']=()=>createStaff(null,'Novo usuário','Criar');
