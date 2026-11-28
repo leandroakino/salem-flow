@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.13 (commit: a definir na publicação)
+## v1.13 (commit 785eaaa)
 - Login: Enter no campo de usuário passa para a senha; Enter na senha entra no sistema.
 - Cadastro de usuário/entregador: só o administrador cadastra (mensagem clara para os outros) e, se a gravação falhar depois de criar o acesso, o aviso diz exatamente o que aconteceu.
 - Ficha impressa: textos de peso normal (detalhe do item, montagem, remetente, fones, obs. e rodapé) com reforço leve de 0,3 px; rodapé de 10 para 11 px.
