@@ -294,7 +294,7 @@ window.SALEM_WEB={sb,db,assets,dl,photoURL,url:SUPABASE_URL,key:SUPABASE_KEY,cre
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.13.1';
+const APP_VERSION='1.13.2';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1395,7 +1395,7 @@ function slipHTML(o){
     <div><b>${esc(cardLine(o))}</b></div>${o.notes?`<div class="s-w">Obs: ${esc(o.notes)}</div>`:''}<div><b>${esc(payLine(o))}</b></div><hr>
     <div class="s-f">Cole na embalagem e envie<br>junto com o pedido.</div><div class="s-f small">Impresso ${fT(now())}${me?' por '+esc(me.name):''}</div></div>`;
 }
-const SLIP_CSS=`@page{size:80mm auto;margin:0}*{box-sizing:border-box}body{margin:0;background:#fff;color:#000}.slip{width:72mm;margin:0 auto;padding:3mm 2mm;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.3}.s-h{text-align:center;font-weight:700}.s-n{text-align:center;font-weight:700;font-size:40px;line-height:1.1;margin:4px 0}.s-b{text-align:center;font-weight:700;border:2px solid #000;margin:6px 0;padding:2px}.s-l{font-weight:700;font-size:13px;margin-top:8px;border-top:1px solid #000;padding-top:3px}.s-v{margin-bottom:2px}.s-big{font-weight:700;font-size:16px}hr{border:0;border-top:1px dashed #000;margin:7px 0}svg{display:block;margin:0 auto;max-width:100%}.s-i{margin-bottom:5px;font-weight:700}.s-i span{font-weight:400}.s-f{text-align:center;margin-top:6px}.small{font-size:11px}.s-v,.s-i span,.s-f,.s-w{-webkit-text-stroke:.6px #000}.s-big{-webkit-text-stroke:0}`;
+const SLIP_CSS=`@page{size:80mm auto;margin:0}*{box-sizing:border-box}body{margin:0;background:#fff;color:#000}.slip{width:72mm;margin:0 auto;padding:3mm 2mm;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.3}.s-h{text-align:center;font-weight:700}.s-n{text-align:center;font-weight:700;font-size:40px;line-height:1.1;margin:4px 0}.s-b{text-align:center;font-weight:700;border:2px solid #000;margin:6px 0;padding:2px}.s-l{font-weight:700;font-size:13px;margin-top:8px;border-top:1px solid #000;padding-top:3px}.s-v{margin-bottom:2px}.s-big{font-weight:700;font-size:16px}hr{border:0;border-top:1px dashed #000;margin:7px 0}svg{display:block;margin:0 auto;max-width:100%}.s-i{margin-bottom:5px;font-weight:700}.s-i span{font-weight:400}.s-f{text-align:center;margin-top:6px}.small{font-size:11px}.s-v,.s-i span,.s-f,.s-w{-webkit-text-stroke:.3px #000}.s-big{-webkit-text-stroke:0}`;
 const slipDoc=o=>`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha ${orderNum(o)}</title><style>${SLIP_CSS}</style></head><body>${$('#slip').outerHTML}<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>`;
 async function downloadFicha(o){ if(!dl){ toast('Download indisponível nesta visualização',true); return false; } try{ await dl.save({filename:'ficha-'+String(o.num).padStart(4,'0')+'.html',data:slipDoc(o)}); return true; }catch(e){ if(!e||e.code!=='declined') toast('Não consegui baixar a ficha',true); return false; } }
 let fbT=null;

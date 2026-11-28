@@ -3,6 +3,9 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
+## v1.13.2 (commit: a definir na publicação)
+- Ficha impressa: volta ao reforço de 0,3 px da v1.13 (o de 0,6 px da v1.13.1 foi desfeito). Resto idêntico à v1.13.
+
 ## v1.13.1 (commit 5ab271a)
 - Ficha impressa: reforço das letras de peso normal sobe de 0,3 px para 0,6 px.
 
