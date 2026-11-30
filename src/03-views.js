@@ -241,6 +241,7 @@ function drvCard(o,k){
     ${o.recipient?`<div class="small muted">Comprador: ${esc(o.client.name)}</div>`:''}
     <div class="small">${esc(o.address||'Sem endereço')}</div>
     <div class="ometa"><span>${fDS(o.date)} ${o.time||'sem horário'}</span><span>${esc(itemsText(o))}</span></div>
+    ${o.deliveryNote?`<div class="cardmsg">Obs.: ${esc(o.deliveryNote)}</div>`:''}
     ${pend?`<div class="cardmsg">Pagamento ${PAYS[o.pay.status].toLowerCase()}: combine com o atendimento antes de entregar.</div>`:''}
     ${o.status==='entrega_problema'&&d.problem?`<div class="cardmsg">Problema: ${esc(d.problem)}</div>`:''}
     <div class="row" style="flex-wrap:wrap;gap:8px">
