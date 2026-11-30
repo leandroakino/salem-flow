@@ -73,6 +73,23 @@ function orderRow(o){
 }
 
 /* ---------- navegação ---------- */
+/* ---------- bolinha de novidade nas abas operacionais (v1.14) ---------- */
+const DOT_TABS={
+  pedidos:()=>true,
+  fila:o=>!o.skipProd&&['liberado','aguardando_prod','em_producao','aguardando_material','bloqueado','divergencia'].includes(o.status),
+  receber:o=>['pronto_subir','em_transporte','divergencia'].includes(o.status),
+  entregas:o=>['recebido','saiu_entrega','entrega_problema'].includes(o.status),
+  minhas:o=>mine(o)
+};
+function seenMap(){ try{ return JSON.parse(localStorage.getItem('salem.seen.'+me.id)||'{}')||{}; }catch(e){ return {}; } }
+function markSeen(v){ if(!me||!DOT_TABS[v]) return; try{ const m=seenMap(); m[v]=now(); localStorage.setItem('salem.seen.'+me.id,JSON.stringify(m)); }catch(e){} }
+function dotTabs(allowed){
+  const out={}; if(!me||!loaded.orders) return out; const m=seenMap(); let first=false;
+  allowed.forEach(v=>{ if(!DOT_TABS[v]) return; if(!m[v]){ m[v]=now(); first=true; return; }
+    out[v]=arr('orders').some(o=>{ if(!DOT_TABS[v](o)) return false; const h=o.history||[], l=h[h.length-1]; return l&&l.at>m[v]&&l.by!==me.name; }); });
+  if(first){ try{ localStorage.setItem('salem.seen.'+me.id,JSON.stringify(m)); }catch(e){} }
+  return out;
+}
 const NAV={
   admin:['pend','dash','pedidos','fila','receber','entregas','entregadores','materiais','expositor','estoque','clientes','cad','audit'],
   atendimento:['pend','pedidos','receber','entregas','entregadores','materiais','expositor','clientes'],
@@ -115,8 +132,9 @@ function render(force){
   const allowed=NAV[R()];
   if(!allowed.includes(view)) view=allowed[0];
   const P=pendencies();
+  markSeen(view); const DT=dotTabs(allowed);
   const navEl=$('#nav'), sx=navEl.scrollLeft;
-  navEl.innerHTML=allowed.map(v=>`<button class="tab" data-act="nav" data-v="${v}" ${v===view?'aria-current="page"':''}>${NAVL[v]}${v==='pend'&&P.length?`<span class="badge">${P.length}</span>`:''}</button>`).join('')+(isDrv()?'':`<button class="tab" data-act="nav" data-v="tv">Painel TV</button>`);
+  navEl.innerHTML=allowed.map(v=>`<button class="tab" data-act="nav" data-v="${v}" ${v===view?'aria-current="page"':''}>${NAVL[v]}${v==='pend'&&P.length?`<span class="badge">${P.length}</span>`:''}${DT[v]?'<span class="dot" role="img" aria-label="novidade"></span>':''}</button>`).join('')+(isDrv()?'':`<button class="tab" data-act="nav" data-v="tv">Painel TV</button>`);
   navEl.scrollLeft=sx;
   const fn={entregadores:viewEntregadores,minhas:viewMinhas,pend:viewPend,materiais:viewMateriais,dash:viewDash,pedidos:viewPedidos,fila:viewFila,receber:viewReceber,entregas:viewEntregas,expositor:viewExpositor,estoque:viewEstoque,reposicoes:viewReposicoes,clientes:viewClientes,cad:viewCad,audit:viewAudit}[view];
   const bs=boardScroll(); $('#view').innerHTML=fn(P); fitBoards(); restoreBoard(bs);
