@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.15 (commit: a definir na publicação)
+## v1.15 (commit 4633420)
 - Novo campo "Observação da entrega" (ou "da retirada") no pedido, separado do nome do destinatário. Sai na ficha logo abaixo do destinatário, em negrito e dentro de uma caixa; aparece no detalhe do pedido, no cartão do entregador e no texto copiado.
 
 ## v1.14.1 (commit b7fe957)
