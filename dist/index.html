@@ -227,7 +227,7 @@ body.is-tv #view{max-width:none;padding-left:0;padding-right:0}
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.14';
+const APP_VERSION='1.14.1';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1069,7 +1069,7 @@ function openDrawer(id){ drawerId=id; refreshDrawer(); LY('drawer').hidden=false
 function refreshDrawer(){ const o=S.orders[drawerId]; if(!o){ closeLayer('drawer'); return; } const l=LY('drawer'), sc=l.firstElementChild?l.firstElementChild.scrollTop:0; l.innerHTML=drawerHTML(o); l.hidden=false; if(l.firstElementChild) l.firstElementChild.scrollTop=sc; }
 
 /* ---------- ficha de produção ---------- */
-const payLine=o=>o.pay&&o.pay.status==='pago'?'PAGO':o.pay&&o.pay.status==='sinal'?'SINAL PAGO - COBRAR O RESTANTE':'A RECEBER: '+money(o.total);
+const payLine=o=>o.pay&&o.pay.status==='pago'?'PAGO':o.pay&&o.pay.status==='sinal'?'SINAL PAGO - COBRAR O RESTANTE':'FALTA RECEBER: '+money(o.total);
 const cardLine=o=>o.card==='com'?('COM CARTAO'+(o.cardMsg?': "'+o.cardMsg+'"':'')):o.card==='sem'?'SEM CARTAO':'CARTAO A DEFINIR';
 function fichaText(o){
   const ent=o.type==='entrega';

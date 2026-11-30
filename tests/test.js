@@ -289,8 +289,8 @@ const mock = `
     const txt = await page.locator('#slip').innerText();
     if (!/SALEM FLORICULTURA/.test(txt) || !/#000\d/.test(txt)) throw new Error('ficha: ' + txt.slice(0, 80));
     if (!/Beto/.test(txt) || !/9666/.test(txt)) throw new Error('faltou cliente/telefone');
-    if (/R\$/.test(txt.replace(/A RECEBER: R\$\s?[\d.,]+/,''))) throw new Error('ficha mostra valor');
-    if (/A COBRAR|A RECEBER/.test(txt) && !/A RECEBER: R\$\s?[\d.,]+/.test(txt)) throw new Error('A RECEBER sem valor');
+    if (/R\$/.test(txt.replace(/FALTA RECEBER: R\$\s?[\d.,]+/,''))) throw new Error('ficha mostra valor');
+    if (/A COBRAR|FALTA RECEBER/.test(txt) && !/FALTA RECEBER: R\$\s?[\d.,]+/.test(txt)) throw new Error('FALTA RECEBER sem valor');
     const w = await page.locator('#slip').evaluate(e => e.getBoundingClientRect().width); if (w > 304) throw new Error('largura ' + w);
     await btn('Baixar para imprimir').click();
     await page.waitForTimeout(300); if(0) console.log('DL', JSON.stringify(await page.evaluate(() => window.__dl && { f: window.__dl.filename, p: /window\.print\(\)/.test(window.__dl.data), pg: window.__dl.data.slice(0, 200) })));
@@ -310,7 +310,7 @@ const mock = `
     const txt = await page.locator('#slip').innerText();
     if (!/DESTINATARIO:\s*Maria Helena/.test(txt) || !/REMETENTE:\s*Dona Zuleide/.test(txt) || !/95555/.test(txt) || txt.indexOf('Maria Helena') > txt.indexOf('Dona Zuleide')) throw new Error('sem destinatário: ' + txt);
     if (!/Rua das Acácias 77/.test(txt) || !/ENTREGA 15:00/.test(txt) || !/Dona Zuleide/.test(txt)) throw new Error('ficha sem endereço: ' + txt);
-    if (/R\$/.test(txt.replace(/A RECEBER: R\$\s?[\d.,]+/,''))) throw new Error('valor na ficha');
+    if (/R\$/.test(txt.replace(/FALTA RECEBER: R\$\s?[\d.,]+/,''))) throw new Error('valor na ficha');
     await page.waitForTimeout(300); await page.locator('#slip').screenshot({ path: 'slip2.png' });
     await page.locator('#slip').screenshot({ path: 'slip.png' });
     await closeFicha();

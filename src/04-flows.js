@@ -66,7 +66,7 @@ function openDrawer(id){ drawerId=id; refreshDrawer(); LY('drawer').hidden=false
 function refreshDrawer(){ const o=S.orders[drawerId]; if(!o){ closeLayer('drawer'); return; } const l=LY('drawer'), sc=l.firstElementChild?l.firstElementChild.scrollTop:0; l.innerHTML=drawerHTML(o); l.hidden=false; if(l.firstElementChild) l.firstElementChild.scrollTop=sc; }
 
 /* ---------- ficha de produção ---------- */
-const payLine=o=>o.pay&&o.pay.status==='pago'?'PAGO':o.pay&&o.pay.status==='sinal'?'SINAL PAGO - COBRAR O RESTANTE':'A RECEBER: '+money(o.total);
+const payLine=o=>o.pay&&o.pay.status==='pago'?'PAGO':o.pay&&o.pay.status==='sinal'?'SINAL PAGO - COBRAR O RESTANTE':'FALTA RECEBER: '+money(o.total);
 const cardLine=o=>o.card==='com'?('COM CARTAO'+(o.cardMsg?': "'+o.cardMsg+'"':'')):o.card==='sem'?'SEM CARTAO':'CARTAO A DEFINIR';
 function fichaText(o){
   const ent=o.type==='entrega';

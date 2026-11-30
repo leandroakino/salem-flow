@@ -3,6 +3,9 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
+## v1.14.1 (commit: a definir na publicação)
+- Ficha: a linha de pagamento pendente passa de "A RECEBER: R$ valor" para "FALTA RECEBER: R$ valor".
+
 ## v1.14 (commit c3f11c1)
 - Bolinha de novidade nas abas operacionais (Pedidos, Produção, Receber, Entregas e retiradas, Minhas entregas): aparece quando outra pessoa cria ou muda um pedido daquela aba e some ao abrir a aba. Não aparece para o que a própria pessoa fez nem na aba que já está aberta; sem som. A marcação de "visto" é por usuário, neste navegador.
 - Ficha: pagamento pendente (retirada ou entrega) mostra "A RECEBER: R$ valor total" em destaque, numa caixa. Pedido pago continua "PAGO"; sinal pago continua "SINAL PAGO - COBRAR O RESTANTE".
