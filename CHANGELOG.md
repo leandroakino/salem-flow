@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.17.2 (commit: a definir na publicação)
+## v1.17.2 (commit f0e1cda)
 - Formulário: o tipo abre em "Entrega" e a opção "Venda imediata" sai do formulário (pedidos antigos desse tipo continuam sendo exibidos e editáveis).
 
 ## v1.17.1 (commit 210d826)
