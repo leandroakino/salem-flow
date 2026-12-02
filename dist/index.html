@@ -200,8 +200,20 @@ body.is-tv #view{max-width:none;padding-left:0;padding-right:0}
 @media (max-width:640px){.itemrow{grid-template-columns:1fr 84px}.itemrow .full{grid-column:1/-1}.kv{grid-template-columns:100px 1fr}.bar{grid-template-columns:80px 1fr auto}}
 /* v1.14 — bolinha de novidade nas abas */
 .tab .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--s-red,#c0392b);margin-left:7px;vertical-align:middle;box-shadow:0 0 0 2px var(--surface,#fff)}
+/* v1.16 — formulário de pedido em botões (chips) */
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;font:inherit;font-weight:500;cursor:pointer;user-select:none;white-space:nowrap}
+.chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.chip:has(input:checked),.chip.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.chip:has(input:focus-visible),.chip:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+.chip:has(input:disabled){opacity:.5}
+.chip.add{border-style:dashed;color:var(--muted);background:transparent}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;overflow:hidden;align-self:flex-start;background:var(--surface)}
+.seg .chip{border:0;border-radius:0;min-height:44px}
+.formfoot{position:sticky;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);margin:0 -18px -18px;padding:10px 18px calc(10px + env(safe-area-inset-bottom,0px));flex-wrap:nowrap;justify-content:space-between;align-items:center}
+.formfoot .ftot{display:inline-flex;flex-direction:column;font-size:.8rem;color:var(--muted);line-height:1.15;margin-right:auto}.formfoot .ftot b{font-size:1.15rem;color:var(--ink)}
 /* v1.12 — celular (só telas estreitas; desktop não muda) */
-.pf-tog,.ftot{display:none}
+.pf-tog{display:none}
 @media (max-width:700px){
 .toolbar.pf{gap:8px}.toolbar.pf .grow{flex:1 1 100%}.pf-tog{display:inline-flex;align-items:center}
 .toolbar.pf:not(.open) #pf-status,.toolbar.pf:not(.open) #pf-channel,.toolbar.pf:not(.open) #pf-when,.toolbar.pf:not(.open) #pf-slot,.toolbar.pf:not(.open) #pf-date{display:none}
@@ -209,6 +221,7 @@ body.is-tv #view{max-width:none;padding-left:0;padding-right:0}
 .formfoot{position:sticky;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line,rgba(0,0,0,.12));margin:0 -18px -18px;padding:10px 18px calc(10px + env(safe-area-inset-bottom,0px));flex-wrap:nowrap;justify-content:space-between}
 .formfoot .ftot{display:inline-flex;flex-direction:column;font-size:.8rem;color:var(--muted);line-height:1.15}.formfoot .ftot b{font-size:1.15rem;color:var(--ink)}
 .formfoot .btn{flex:1 1 auto}.formfoot #f-release:disabled{pointer-events:none}
+  .seg{display:flex;align-self:stretch}.seg .chip{flex:1 1 0;padding:0 8px;white-space:normal;text-align:center;line-height:1.15}
 #toasts{bottom:auto;top:calc(72px + env(safe-area-inset-top,0px))}
 .kv{grid-template-columns:1fr;gap:0}.kv dt{font-size:.78rem;margin-top:8px}.kv dd{font-weight:500}
 }
@@ -227,7 +240,7 @@ body.is-tv #view{max-width:none;padding-left:0;padding-right:0}
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.15';
+const APP_VERSION='1.16';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1103,36 +1116,52 @@ function checksHTML(E){
 function formHTML(){
   const F=FM, ex=F.id&&S.orders[F.id], draft=!F.id||(ex&&ex.status==='rascunho');
   const E=validate(F), blk=E.filter(e=>e.block).length;
-  const radio=(name,val,label)=>`<label><input type="radio" name="${name}" data-f="${name}" value="${val}" ${F[name]===val?'checked':''}> ${label}</label>`;
-  const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${l}</option>`).join('');
+  const rchip=(name,val,label)=>`<label class="chip"><input type="radio" name="${name}" data-f="${name}" value="${val}" ${F[name]===val?'checked':''}>${label}</label>`;
+  const cchip=(name,label)=>`<label class="chip"><input type="checkbox" data-f="${name}" ${F[name]?'checked':''}>${label}</label>`;
+  const addchip=(k,label)=>`<button type="button" class="chip add" data-act="f-open" data-k="${k}">+ ${label}</button>`;
+  const chipsOf=(name,o)=>`<div class="chips">${Object.entries(o).map(([k,l])=>rchip(name,k,l)).join('')}</div>`;
+  const ui=F.ui||{}, opn=(k,has)=>ui[k]!==undefined?ui[k]:!!has;
+  const ent=F.type==='entrega';
+  const recOpen=F.recOpen!==undefined?F.recOpen:(ent?(F.id?!!(F.recipient||F.recipientPhone):true):!!(F.recipient||F.recipientPhone));
+  const tk=todayKey(), tm=dayKey(now()+864e5), dsel=F.dateOther?'outra':(F.date===tk?'hoje':F.date===tm?'amanha':'outra');
+  const dchip=(v,l)=>`<button type="button" class="chip${dsel===v?' on':''}" data-act="f-date" data-v="${v}" aria-pressed="${dsel===v}">${l}</button>`;
+  const oDN=opn('deliveryNote',F.deliveryNote), oBN=opn('buildNotes',F.buildNotes), oNT=opn('notes',F.notes), oPH=opn('photos',F.photos.length), oFee=opn('fee',ent||Number(F.fee)>0), oDisc=opn('discount',Number(F.discount)>0);
   const prods=arr('products').filter(p=>p.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+  const recFields=`<div class="grid2"><label class="fld"><span>${ent?'Destinatário (quem vai receber)':'Quem vai retirar'}</span><input class="inp" data-f="recipient" value="${esc(F.recipient)}" placeholder="${ent?'Nome de quem vai receber':'Nome de quem vai retirar'}" autocomplete="off"></label>
+      <label class="fld"><span>Telefone do destinatário</span><input class="inp" data-f="recipientPhone" inputmode="tel" value="${esc(F.recipientPhone)}" autocomplete="off"></label></div>`;
+  const recBlock=ent
+    ? `<div class="seg" role="group" aria-label="Quem recebe"><button type="button" class="chip${recOpen?' on':''}" data-act="f-rec" data-v="1" aria-pressed="${recOpen}">Outra pessoa recebe</button><button type="button" class="chip${recOpen?'':' on'}" data-act="f-rec" data-v="0" aria-pressed="${!recOpen}">Ele mesmo recebe</button></div>${recOpen?recFields:''}`
+    : (recOpen?`<div class="chips"><button type="button" class="chip on" data-act="f-rec" data-v="0" aria-pressed="true">Outra pessoa retira</button><button type="button" class="chip" data-act="f-rec" data-v="0">Ele mesmo retira</button></div>${recFields}`:`<div class="chips"><button type="button" class="chip add" data-act="f-rec" data-v="1">+ Outra pessoa retira</button></div>`);
+  const addRow=[!oDN&&addchip('deliveryNote',ent?'Observação da entrega':'Observação da retirada')].filter(Boolean).join('');
+  const obsAdd=[!oBN&&addchip('buildNotes','Observação de montagem'),!oNT&&addchip('notes','Observação interna'),!oPH&&addchip('photos','Foto de referência')].filter(Boolean).join('');
+  const payAdd=[!oFee&&addchip('fee','Taxa de entrega'),!oDisc&&addchip('discount','Desconto')].filter(Boolean).join('');
   return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Pedido">
     <div class="row between"><h2>${F.id?'Editar '+orderNum(ex):'Novo pedido'}</h2><button class="btn sm" data-act="f-close">Fechar</button></div>
     ${ex&&PIPE.includes(ex.status)&&ex.status!=='liberado'?'<div class="cardmsg">Este pedido já está na produção. Avise a produção sobre qualquer mudança.</div>':''}
     <section class="grid2"><label class="fld"><span>Telefone *</span><input class="inp" id="fo-phone" data-f="phone" inputmode="tel" value="${esc(F.phone)}" placeholder="(92) 9 0000-0000" autocomplete="off"></label>
       <label class="fld"><span>Nome do cliente *</span><input class="inp" id="fo-name" data-f="name" list="fo-clients" value="${esc(F.name)}" autocomplete="off"><datalist id="fo-clients">${arr('clients').map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist></label>
-      <label class="fld"><span>Canal</span><select class="sel" data-f="channel">${opt(CHANNELS,F.channel)}</select></label></section>
-    <section class="stack"><div class="radio" role="radiogroup" aria-label="Tipo de atendimento">${radio('type','retirada','Retirada')}${radio('type','entrega','Entrega')}${radio('type','imediata','Venda imediata')}</div>
-      <div class="grid2"><label class="fld"><span>Data *</span><input class="inp" type="date" data-f="date" value="${F.date}"></label>
-      <label class="fld"><span>Horário combinado</span><input class="inp" type="time" data-f="time" value="${F.noTime?'':esc(F.time)}" ${F.noTime?'disabled':''}></label></div>
-      <label class="row"><input type="checkbox" data-f="noTime" ${F.noTime?'checked':''}> Sem horário marcado</label>
-      ${F.type==='entrega'?`<label class="fld"><span>Endereço de entrega *</span><textarea class="txt" style="min-height:60px" data-f="address">${esc(F.address)}</textarea></label>`:''}
-      <div class="grid2"><label class="fld"><span>${F.type==='entrega'?'Destinatário (quem vai receber)':'Quem vai retirar (se for outra pessoa)'}</span><input class="inp" data-f="recipient" value="${esc(F.recipient)}" placeholder="Deixe em branco se for o próprio cliente" autocomplete="off"></label>
-      <label class="fld"><span>Telefone do destinatário</span><input class="inp" data-f="recipientPhone" inputmode="tel" value="${esc(F.recipientPhone)}" autocomplete="off"></label></div>
-      <label class="fld"><span>${F.type==='entrega'?'Observação da entrega (o entregador vê)':'Observação da retirada'}</span><textarea class="txt" style="min-height:56px" data-f="deliveryNote" placeholder="Ex.: se não tiver ninguém, pode deixar na loja ao lado">${esc(F.deliveryNote)}</textarea></label>
-      <label class="row"><input type="checkbox" data-f="urgent" ${F.urgent?'checked':''}> Marcar como urgente</label>
-      <label class="row"><input type="checkbox" data-f="noProd" ${F.noProd?'checked':''}> Não passa pela produção (vai direto para retirada/entrega)</label></section>
+      <div class="fld full"><span>Canal</span>${chipsOf('channel',CHANNELS)}</div></section>
+    <section class="stack"><div class="seg" role="radiogroup" aria-label="Tipo de atendimento">${rchip('type','retirada','Retirada')}${rchip('type','entrega','Entrega')}${rchip('type','imediata','Venda imediata')}</div>
+      <div class="grid2"><div class="fld"><span>Data *</span><div class="chips">${dchip('hoje','Hoje')}${dchip('amanha','Amanhã')}${dchip('outra','Outra data')}</div>${dsel==='outra'?`<input class="inp" type="date" data-f="date" value="${F.date}" aria-label="Data">`:''}</div>
+      <div class="fld"><span>Horário combinado</span><div class="chips"><input class="inp" style="width:auto;flex:1 1 120px" type="time" data-f="time" aria-label="Horário combinado" value="${F.noTime?'':esc(F.time)}" ${F.noTime?'disabled':''}>${cchip('noTime','Sem horário')}</div></div></div>
+      ${ent?`<label class="fld"><span>Endereço de entrega *</span><textarea class="txt" style="min-height:60px" data-f="address">${esc(F.address)}</textarea></label>`:''}
+      ${recBlock}
+      ${oDN?`<label class="fld"><span>${ent?'Observação da entrega (o entregador vê)':'Observação da retirada'}</span><textarea class="txt" style="min-height:56px" data-f="deliveryNote" placeholder="Ex.: se não tiver ninguém, pode deixar na loja ao lado">${esc(F.deliveryNote)}</textarea></label>`:''}
+      <div class="chips">${addRow}${cchip('urgent','Urgente')}${cchip('noProd','Não passa pela produção')}</div></section>
     <section class="stack"><h3>Produtos</h3><div class="pillbtns">${prods.map(p=>`<button type="button" class="btn sm" data-act="f-add" data-pid="${p.id}">+ ${esc(p.name)}</button>`).join('')}<button type="button" class="btn sm ghost" data-act="f-addfree">+ Item avulso</button></div>
       ${prods.length?'':'<span class="muted small">Nenhum produto cadastrado. Use "Item avulso" ou peça ao administrador para cadastrar produtos.</span>'}
       ${F.items.map(itemRowHTML).join('')||'<div class="empty">Toque em um produto acima para adicionar.</div>'}</section>
-    <section class="stack"><h3>Cartão</h3><p class="muted small">O cartão é feito no atendimento. Pode deixar para definir depois; a confirmação acontece quando o pedido subir.</p><div class="radio" role="radiogroup" aria-label="Cartão">${radio('card','','Definir depois')}${radio('card','com','Com cartão')}${radio('card','sem','Sem cartão')}</div>
-      ${F.card==='com'?`<label class="fld"><span>Mensagem do cartão (se já tiver)</span><textarea class="txt" data-f="cardMsg">${esc(F.cardMsg)}</textarea></label>`:''}</section>
-    <section class="grid2"><label class="fld"><span>Observações de montagem (a produção vê)</span><textarea class="txt" data-f="buildNotes">${esc(F.buildNotes)}</textarea></label>
-      <label class="fld"><span>Observações internas (só atendimento)</span><textarea class="txt" data-f="notes">${esc(F.notes)}</textarea></label></section>
-    <section class="stack"><h3>Fotos de referência</h3><div class="thumbs">${F.photos.map((p,i)=>`<span><img src="${esc(photoURL(p.id))}" alt="Referência"><br><button type="button" class="btn sm ghost" data-act="f-photo-del" data-i="${i}">Remover</button></span>`).join('')}</div>
-      ${assets?'<input type="file" id="fo-photo" accept="image/*" multiple class="inp">':'<span class="muted small">O envio de fotos não está disponível para o seu acesso. Peça ao administrador para ajustar o compartilhamento.</span>'}</section>
-    <section class="stack"><h3>Pagamento</h3><div class="grid2"><label class="fld"><span>Forma</span><select class="sel" data-f="payMethod">${opt(PAYM,F.payMethod)}</select></label><label class="fld"><span>Situação</span><select class="sel" data-f="payStatus">${opt(PAYS,F.payStatus)}</select></label>
-      <label class="fld"><span>Taxa de entrega (R$)</span><input class="inp" type="number" min="0" step="0.01" data-f="fee" value="${esc(F.fee)}"></label><label class="fld"><span>Desconto (R$)</span><input class="inp" type="number" min="0" step="0.01" data-f="discount" value="${esc(F.discount)}"></label></div>
+    <section class="stack"><h3>Cartão</h3><div class="seg" role="radiogroup" aria-label="Cartão">${rchip('card','','Definir depois')}${rchip('card','com','Com cartão')}${rchip('card','sem','Sem cartão')}</div>
+      ${F.card==='com'?`<label class="fld"><span>Mensagem do cartão (se já tiver)</span><textarea class="txt" data-f="cardMsg">${esc(F.cardMsg)}</textarea></label>`:'<p class="muted small" style="margin:0">O cartão é feito no atendimento; a confirmação acontece quando o pedido subir.</p>'}</section>
+    ${(oBN||oNT||oPH||obsAdd)?`<section class="stack">
+      ${oBN?`<label class="fld"><span>Observações de montagem (a produção vê)</span><textarea class="txt" data-f="buildNotes">${esc(F.buildNotes)}</textarea></label>`:''}
+      ${oNT?`<label class="fld"><span>Observações internas (só atendimento)</span><textarea class="txt" data-f="notes">${esc(F.notes)}</textarea></label>`:''}
+      ${oPH?`<div class="fld"><span>Fotos de referência</span><div class="thumbs">${F.photos.map((p,i)=>`<span><img src="${esc(photoURL(p.id))}" alt="Referência"><br><button type="button" class="btn sm ghost" data-act="f-photo-del" data-i="${i}">Remover</button></span>`).join('')}</div>
+        ${assets?'<input type="file" id="fo-photo" accept="image/*" multiple class="inp">':'<span class="muted small">O envio de fotos não está disponível para o seu acesso. Peça ao administrador para ajustar o compartilhamento.</span>'}</div>`:''}
+      ${obsAdd?`<div class="chips">${obsAdd}</div>`:''}</section>`:''}
+    <section class="stack"><h3>Pagamento</h3><div class="grid2"><div class="fld"><span>Forma</span>${chipsOf('payMethod',PAYM)}</div><div class="fld"><span>Situação</span>${chipsOf('payStatus',PAYS)}</div></div>
+      ${(oFee||oDisc)?`<div class="grid2">${oFee?`<label class="fld"><span>Taxa de entrega (R$)</span><input class="inp" type="number" min="0" step="0.01" data-f="fee" value="${esc(F.fee)}"></label>`:''}${oDisc?`<label class="fld"><span>Desconto (R$)</span><input class="inp" type="number" min="0" step="0.01" data-f="discount" value="${esc(F.discount)}"></label>`:''}</div>`:''}
+      ${payAdd?`<div class="chips">${payAdd}</div>`:''}
       <div class="row between"><span class="muted">Valor total</span><span class="tot" id="f-tot">${money(fToOrder(F).total)}</span></div></section>
     <div id="f-checks">${checksHTML(E)}</div>
     <div class="row end formfoot"><span class="ftot">Total <b id="f-tot2">${money(fToOrder(F).total)}</b></span>${draft?'<button class="btn" data-act="f-save" data-release="0">Salvar rascunho</button>':''}<button class="btn primary lg" id="f-release" data-act="f-save" data-release="1" ${blk?'disabled':''}>${blk?`Faltam ${blk} item(ns)`:(draft?(FM.noProd?'Salvar e enviar sem produção':'Salvar e liberar para produção'):'Salvar alterações')}</button></div>
@@ -1155,6 +1184,7 @@ LY('form').addEventListener('input',e=>{
   setField(t);
   if(t.dataset.f==='phone'){ const c=S.clients['c'+digits(t.value)]; if(c&&!FM.name){ FM.name=c.name; $('#fo-name').value=c.name; } }
   if(t.dataset.f==='name'){ const c=arr('clients').find(c=>c.name.toLowerCase()===t.value.trim().toLowerCase()); if(c&&!FM.phone){ FM.phone=c.phone; $('#fo-phone').value=c.phone; } }
+  if(t.dataset.f==='type') FM.recOpen=undefined;
   if(['type','card','noTime'].includes(t.dataset.f)) renderForm(); else liveForm();
 });
 // Reduz a foto antes de enviar: lado maior até 1600 px, JPEG com qualidade ajustada para ficar perto de 350 KB.
@@ -1445,6 +1475,9 @@ H['d-done']=async d=>{ const o=ordr(d); guardConclude(o); guardCard(o); const wh
 H['d-other']=async d=>{ const o=ordr(d); guardConclude(o); guardCard(o); const v=await ask({title:`Entregue a outra pessoa ${orderNum(o)}`,ok:'Entrega confirmada',fields:[{id:'who',label:'Quem recebeu',type:'text',required:true,value:''},{id:'obs',label:'Observações',type:'text'}]}); if(v){ await deliverDone(o,v.who,v.obs); toast(orderNum(o)+' entregue a '+v.who); } };
 H['d-prob']=async d=>{ const o=ordr(d); const v=await ask({title:'Problema na entrega',ok:'Registrar',danger:true,fields:[{id:'t',label:'O que aconteceu?',type:'textarea',required:true}]}); if(v) await oact(o,{status:'entrega_problema',delivery:{problem:v.t}},'Problema na entrega',v.t); };
 H['a-neg']=async d=>{ const o=ordr(d); if(!await confirmDlg('Liberar pedido bloqueado?',esc(o.block?o.block.reason:''),'Liberar e concluir')) return; await completeProduction(o); toast('Pedido pronto para subir.'); };
+H['f-open']=d=>{ FM.ui=FM.ui||{}; FM.ui[d.k]=true; renderForm(); setTimeout(()=>{ const e=d.k==='photos'?$('#fo-photo'):LY('form').querySelector('[data-f="'+d.k+'"]'); if(e) e.focus(); },30); };
+H['f-rec']=d=>{ const on=d.v==='1'; FM.recOpen=on; if(!on){ FM.recipient=''; FM.recipientPhone=''; } renderForm(); if(on) setTimeout(()=>{ const e=LY('form').querySelector('[data-f="recipient"]'); if(e) e.focus(); },30); };
+H['f-date']=d=>{ if(d.v==='hoje'){ FM.date=todayKey(); FM.dateOther=false; } else if(d.v==='amanha'){ FM.date=dayKey(now()+864e5); FM.dateOther=false; } else { FM.dateOther=true; } renderForm(); };
 H['f-add']=d=>{ const p=S.products[d.pid]; const ex=!p.custom&&FM.items.find(i=>i.productId===p.id); if(ex) ex.qty=(Number(ex.qty)||0)+1; else FM.items.push({productId:p.id,name:p.name,category:p.category,qty:1,price:p.price,desc:'',isCustom:!!p.custom}); renderForm(); };
 H['f-addfree']=()=>{ FM.items.push({productId:'',name:'Item avulso',category:'Outros',qty:1,price:0,desc:'',isCustom:true}); renderForm(); };
 H['f-del']=d=>{ FM.items.splice(Number(d.i),1); renderForm(); };
