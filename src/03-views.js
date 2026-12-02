@@ -67,7 +67,7 @@ function orderRow(o){
     <div class="row between"><span class="onum">${orderNum(o)}</span><span class="row" style="gap:6px">${flags(o)}${chip(o)}</span></div>
     <div class="otitle">${esc(o.client.name)} · ${esc(itemsText(o))}</div>
     ${thumbsHTML(o)}
-    <div class="ometa"><span>${fDS(o.date)} ${o.time||'sem horário'}</span><span>${TYPES[o.type]}</span><span>${CHANNELS[o.channel]}</span><span>${money(o.total)} · ${PAYS[o.pay.status]}</span></div>
+    <div class="ometa"><span>${fDS(o.date)} ${o.time||'sem horário'}</span><span>${TYPES[o.type]}</span><span>${CHANNELS[o.channel]}</span><span>${money(o.total)} · ${PAYS[o.pay.status]}${o.pay.status==='sinal'&&owed(o)?' (falta '+money(owed(o))+')':''}</span></div>
     ${pa?`<div class="row"><button class="btn primary" data-act="${pa.a}" data-id="${o.id}">${pa.l}</button></div>`:''}
   </article>`;
 }
@@ -242,7 +242,7 @@ function drvCard(o,k){
     <div class="small">${esc(o.address||'Sem endereço')}</div>
     <div class="ometa"><span>${fDS(o.date)} ${o.time||'sem horário'}</span><span>${esc(itemsText(o))}</span></div>
     ${o.deliveryNote?`<div class="cardmsg">Obs.: ${esc(o.deliveryNote)}</div>`:''}
-    ${pend?`<div class="cardmsg">Pagamento ${PAYS[o.pay.status].toLowerCase()}: combine com o atendimento antes de entregar.</div>`:''}
+    ${pend?`<div class="cardmsg">Falta receber ${money(owed(o))}. Combine com o atendimento antes de entregar.</div>`:''}
     ${o.status==='entrega_problema'&&d.problem?`<div class="cardmsg">Problema: ${esc(d.problem)}</div>`:''}
     <div class="row" style="flex-wrap:wrap;gap:8px">
       ${pa?`<button class="btn primary lg" data-act="${pa.a}" data-id="${o.id}">${pa.l}</button>`:''}

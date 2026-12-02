@@ -44,6 +44,8 @@ const PIPE=['liberado','aguardando_prod','em_producao','aguardando_material','bl
 const CHANNELS={presencial:'Presencial',whatsapp:'WhatsApp',instagram:'Instagram',outro:'Outro'};
 const TYPES={retirada:'Retirada',entrega:'Entrega',imediata:'Venda imediata'};
 const PAYM={pix:'Pix',dinheiro:'Dinheiro',cartao:'Cartão',transferencia:'Transferência',outro:'Outro'};
+const PAYM_FORM={pix:'Pix',dinheiro:'Dinheiro',cartao:'Cartão'};
+const owed=o=>!o.pay||o.pay.status==='pago'?0:(o.pay.status==='sinal'&&Number(o.pay.remaining)>0?Number(o.pay.remaining):o.total);
 const PAYS={pendente:'Pendente',sinal:'Sinal pago',pago:'Pago'};
 const LOC={producao:'Produção',reserva:'Reserva da loja',expositor:'Expositor'};
 const SCAT=['Flores naturais','Flores artificiais','Embalagens','Papéis','Fitas','Laços','Chocolates','Pelúcias','Vasos','Cachepôs','Adubos','Pedras decorativas','Outros produtos'];
@@ -184,14 +186,15 @@ function validate(F){
   if(!F.time&&!F.noTime) B('time','Defina o horário ou marque "Sem horário marcado"');
   if(F.type==='entrega'&&!F.address.trim()) B('address','Entrega sem endereço');
   if((Number(F.discount)||0)>calcSub(F.items)) B('discount','Desconto maior que o valor dos produtos');
+  if(F.payStatus==='sinal'){ const r=Number(F.remaining)||0, tot=fToOrder(F).total; if(!(r>0)) B('remaining','Informe quanto falta receber (sinal pago)'); else if(r>tot) B('remaining','O valor que falta receber é maior que o total'); }
   return e;
 }
-function newF(){return {id:null,key:uid(),name:'',phone:'',channel:'presencial',type:'retirada',date:todayKey(),time:'',noTime:false,address:'',items:[],photos:[],card:'',cardMsg:'',buildNotes:'',notes:'',payMethod:'pix',payStatus:'pendente',fee:0,discount:0,urgent:false,noProd:false,recipient:'',recipientPhone:'',deliveryNote:''};}
-function orderToF(o){return {id:o.id,key:o.key,name:o.client.name,phone:o.client.phone,channel:o.channel,type:o.type,date:o.date,time:o.time||'',noTime:!!o.noTime,address:o.address||'',items:(o.items||[]).map(i=>({...i})),photos:(o.photos||[]).map(p=>({...p})),card:o.card||'',cardMsg:o.cardMsg||'',buildNotes:o.buildNotes||'',notes:o.notes||'',payMethod:o.pay.method,payStatus:o.pay.status,fee:o.fee||0,discount:o.discount||0,urgent:!!o.urgent,noProd:!!o.noProd,recipient:o.recipient||'',recipientPhone:o.recipientPhone||'',deliveryNote:o.deliveryNote||''};}
+function newF(){return {id:null,key:uid(),name:'',phone:'',channel:'presencial',type:'retirada',date:todayKey(),time:'',noTime:false,address:'',items:[],photos:[],card:'',cardMsg:'',buildNotes:'',notes:'',payMethod:'pix',payStatus:'pendente',fee:0,discount:0,urgent:false,noProd:false,recipient:'',recipientPhone:'',deliveryNote:'',remaining:''};}
+function orderToF(o){return {id:o.id,key:o.key,name:o.client.name,phone:o.client.phone,channel:o.channel,type:o.type,date:o.date,time:o.time||'',noTime:!!o.noTime,address:o.address||'',items:(o.items||[]).map(i=>({...i})),photos:(o.photos||[]).map(p=>({...p})),card:o.card||'',cardMsg:o.cardMsg||'',buildNotes:o.buildNotes||'',notes:o.notes||'',payMethod:o.pay.method,payStatus:o.pay.status,fee:o.fee||0,discount:o.discount||0,urgent:!!o.urgent,noProd:!!o.noProd,recipient:o.recipient||'',recipientPhone:o.recipientPhone||'',deliveryNote:o.deliveryNote||'',remaining:(o.pay&&o.pay.remaining)||''};}
 function fToOrder(F){
   const items=F.items.map(i=>({productId:i.productId||'',name:i.name,category:i.category||'Outros',qty:Number(i.qty)||0,price:Number(i.price)||0,desc:(i.desc||'').trim(),isCustom:!!i.isCustom,direct:!!(S.products[i.productId]&&S.products[i.productId].direct)}));
   const sub=calcSub(items), fee=Number(F.fee)||0, discount=Number(F.discount)||0;
-  return {client:{name:F.name.trim(),phone:F.phone.trim()},channel:F.channel,type:F.type,date:F.date,time:F.noTime?'':F.time,noTime:!!F.noTime,address:F.type==='entrega'?F.address.trim():'',items,photos:F.photos,card:F.card,cardMsg:F.card==='com'?F.cardMsg.trim():'',buildNotes:F.buildNotes.trim(),notes:F.notes.trim(),pay:{method:F.payMethod,status:F.payStatus},sub,fee,discount,total:Math.max(0,sub+fee-discount),urgent:!!F.urgent,noProd:!!F.noProd,recipient:(F.recipient||'').trim(),recipientPhone:(F.recipientPhone||'').trim(),deliveryNote:(F.deliveryNote||'').trim()};
+  return {client:{name:F.name.trim(),phone:F.phone.trim()},channel:F.channel,type:F.type,date:F.date,time:F.noTime?'':F.time,noTime:!!F.noTime,address:F.type==='entrega'?F.address.trim():'',items,photos:F.photos,card:F.card,cardMsg:F.card==='com'?F.cardMsg.trim():'',buildNotes:F.buildNotes.trim(),notes:F.notes.trim(),pay:{method:F.payMethod,status:F.payStatus,remaining:F.payStatus==='sinal'?(Number(F.remaining)||0):0},sub,fee,discount,total:Math.max(0,sub+fee-discount),urgent:!!F.urgent,noProd:!!F.noProd,recipient:(F.recipient||'').trim(),recipientPhone:(F.recipientPhone||'').trim(),deliveryNote:(F.deliveryNote||'').trim()};
 }
 async function upsertClient(F){
   const d=digits(F.phone); if(!d) return; const id='c'+d; const cur=S.clients[id]||{};
@@ -206,7 +209,7 @@ async function saveOrder(F,release){
     const cur=S.orders[F.id]; const ent=[]; const pt={...body};
     if(JSON.stringify(cur.items)!==JSON.stringify(body.items)) ent.push(['Itens alterados',itemsText(body)]);
     if(cur.date!==body.date||(cur.time||'')!==body.time) ent.push(['Prazo alterado',`${fDS(cur.date)} ${cur.time||'s/h'} → ${fDS(body.date)} ${body.time||'s/h'}`]);
-    if(cur.pay.method!==body.pay.method||cur.pay.status!==body.pay.status||cur.total!==body.total) ent.push(['Pagamento atualizado',`${PAYS[body.pay.status]} · ${money(body.total)}`]);
+    if(cur.pay.method!==body.pay.method||cur.pay.status!==body.pay.status||(cur.pay.remaining||0)!==body.pay.remaining||cur.total!==body.total) ent.push(['Pagamento atualizado',`${PAYS[body.pay.status]} · ${money(body.total)}`]);
     if(cur.client.name!==body.client.name||cur.client.phone!==body.client.phone||cur.address!==body.address||(cur.recipient||'')!==body.recipient||(cur.recipientPhone||'')!==body.recipientPhone||(cur.deliveryNote||'')!==body.deliveryNote||cur.card!==body.card||cur.cardMsg!==body.cardMsg||cur.buildNotes!==body.buildNotes||cur.notes!==body.notes||cur.type!==body.type||cur.channel!==body.channel) ent.push(['Pedido editado','Dados do cliente, entrega ou observações']);
     if(!ent.length) ent.push(['Pedido salvo','Sem alterações de conteúdo']);
     if(cur.status==='rascunho'&&release){ if((await releaseOrder({...cur,items:body.items,noProd:body.noProd},pt,ent))===false) return false; }

@@ -240,7 +240,7 @@ body.is-tv #view{max-width:none;padding-left:0;padding-right:0}
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.16';
+const APP_VERSION='1.17';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -284,6 +284,8 @@ const PIPE=['liberado','aguardando_prod','em_producao','aguardando_material','bl
 const CHANNELS={presencial:'Presencial',whatsapp:'WhatsApp',instagram:'Instagram',outro:'Outro'};
 const TYPES={retirada:'Retirada',entrega:'Entrega',imediata:'Venda imediata'};
 const PAYM={pix:'Pix',dinheiro:'Dinheiro',cartao:'Cartão',transferencia:'Transferência',outro:'Outro'};
+const PAYM_FORM={pix:'Pix',dinheiro:'Dinheiro',cartao:'Cartão'};
+const owed=o=>!o.pay||o.pay.status==='pago'?0:(o.pay.status==='sinal'&&Number(o.pay.remaining)>0?Number(o.pay.remaining):o.total);
 const PAYS={pendente:'Pendente',sinal:'Sinal pago',pago:'Pago'};
 const LOC={producao:'Produção',reserva:'Reserva da loja',expositor:'Expositor'};
 const SCAT=['Flores naturais','Flores artificiais','Embalagens','Papéis','Fitas','Laços','Chocolates','Pelúcias','Vasos','Cachepôs','Adubos','Pedras decorativas','Outros produtos'];
@@ -424,14 +426,15 @@ function validate(F){
   if(!F.time&&!F.noTime) B('time','Defina o horário ou marque "Sem horário marcado"');
   if(F.type==='entrega'&&!F.address.trim()) B('address','Entrega sem endereço');
   if((Number(F.discount)||0)>calcSub(F.items)) B('discount','Desconto maior que o valor dos produtos');
+  if(F.payStatus==='sinal'){ const r=Number(F.remaining)||0, tot=fToOrder(F).total; if(!(r>0)) B('remaining','Informe quanto falta receber (sinal pago)'); else if(r>tot) B('remaining','O valor que falta receber é maior que o total'); }
   return e;
 }
-function newF(){return {id:null,key:uid(),name:'',phone:'',channel:'presencial',type:'retirada',date:todayKey(),time:'',noTime:false,address:'',items:[],photos:[],card:'',cardMsg:'',buildNotes:'',notes:'',payMethod:'pix',payStatus:'pendente',fee:0,discount:0,urgent:false,noProd:false,recipient:'',recipientPhone:'',deliveryNote:''};}
-function orderToF(o){return {id:o.id,key:o.key,name:o.client.name,phone:o.client.phone,channel:o.channel,type:o.type,date:o.date,time:o.time||'',noTime:!!o.noTime,address:o.address||'',items:(o.items||[]).map(i=>({...i})),photos:(o.photos||[]).map(p=>({...p})),card:o.card||'',cardMsg:o.cardMsg||'',buildNotes:o.buildNotes||'',notes:o.notes||'',payMethod:o.pay.method,payStatus:o.pay.status,fee:o.fee||0,discount:o.discount||0,urgent:!!o.urgent,noProd:!!o.noProd,recipient:o.recipient||'',recipientPhone:o.recipientPhone||'',deliveryNote:o.deliveryNote||''};}
+function newF(){return {id:null,key:uid(),name:'',phone:'',channel:'presencial',type:'retirada',date:todayKey(),time:'',noTime:false,address:'',items:[],photos:[],card:'',cardMsg:'',buildNotes:'',notes:'',payMethod:'pix',payStatus:'pendente',fee:0,discount:0,urgent:false,noProd:false,recipient:'',recipientPhone:'',deliveryNote:'',remaining:''};}
+function orderToF(o){return {id:o.id,key:o.key,name:o.client.name,phone:o.client.phone,channel:o.channel,type:o.type,date:o.date,time:o.time||'',noTime:!!o.noTime,address:o.address||'',items:(o.items||[]).map(i=>({...i})),photos:(o.photos||[]).map(p=>({...p})),card:o.card||'',cardMsg:o.cardMsg||'',buildNotes:o.buildNotes||'',notes:o.notes||'',payMethod:o.pay.method,payStatus:o.pay.status,fee:o.fee||0,discount:o.discount||0,urgent:!!o.urgent,noProd:!!o.noProd,recipient:o.recipient||'',recipientPhone:o.recipientPhone||'',deliveryNote:o.deliveryNote||'',remaining:(o.pay&&o.pay.remaining)||''};}
 function fToOrder(F){
   const items=F.items.map(i=>({productId:i.productId||'',name:i.name,category:i.category||'Outros',qty:Number(i.qty)||0,price:Number(i.price)||0,desc:(i.desc||'').trim(),isCustom:!!i.isCustom,direct:!!(S.products[i.productId]&&S.products[i.productId].direct)}));
   const sub=calcSub(items), fee=Number(F.fee)||0, discount=Number(F.discount)||0;
-  return {client:{name:F.name.trim(),phone:F.phone.trim()},channel:F.channel,type:F.type,date:F.date,time:F.noTime?'':F.time,noTime:!!F.noTime,address:F.type==='entrega'?F.address.trim():'',items,photos:F.photos,card:F.card,cardMsg:F.card==='com'?F.cardMsg.trim():'',buildNotes:F.buildNotes.trim(),notes:F.notes.trim(),pay:{method:F.payMethod,status:F.payStatus},sub,fee,discount,total:Math.max(0,sub+fee-discount),urgent:!!F.urgent,noProd:!!F.noProd,recipient:(F.recipient||'').trim(),recipientPhone:(F.recipientPhone||'').trim(),deliveryNote:(F.deliveryNote||'').trim()};
+  return {client:{name:F.name.trim(),phone:F.phone.trim()},channel:F.channel,type:F.type,date:F.date,time:F.noTime?'':F.time,noTime:!!F.noTime,address:F.type==='entrega'?F.address.trim():'',items,photos:F.photos,card:F.card,cardMsg:F.card==='com'?F.cardMsg.trim():'',buildNotes:F.buildNotes.trim(),notes:F.notes.trim(),pay:{method:F.payMethod,status:F.payStatus,remaining:F.payStatus==='sinal'?(Number(F.remaining)||0):0},sub,fee,discount,total:Math.max(0,sub+fee-discount),urgent:!!F.urgent,noProd:!!F.noProd,recipient:(F.recipient||'').trim(),recipientPhone:(F.recipientPhone||'').trim(),deliveryNote:(F.deliveryNote||'').trim()};
 }
 async function upsertClient(F){
   const d=digits(F.phone); if(!d) return; const id='c'+d; const cur=S.clients[id]||{};
@@ -446,7 +449,7 @@ async function saveOrder(F,release){
     const cur=S.orders[F.id]; const ent=[]; const pt={...body};
     if(JSON.stringify(cur.items)!==JSON.stringify(body.items)) ent.push(['Itens alterados',itemsText(body)]);
     if(cur.date!==body.date||(cur.time||'')!==body.time) ent.push(['Prazo alterado',`${fDS(cur.date)} ${cur.time||'s/h'} → ${fDS(body.date)} ${body.time||'s/h'}`]);
-    if(cur.pay.method!==body.pay.method||cur.pay.status!==body.pay.status||cur.total!==body.total) ent.push(['Pagamento atualizado',`${PAYS[body.pay.status]} · ${money(body.total)}`]);
+    if(cur.pay.method!==body.pay.method||cur.pay.status!==body.pay.status||(cur.pay.remaining||0)!==body.pay.remaining||cur.total!==body.total) ent.push(['Pagamento atualizado',`${PAYS[body.pay.status]} · ${money(body.total)}`]);
     if(cur.client.name!==body.client.name||cur.client.phone!==body.client.phone||cur.address!==body.address||(cur.recipient||'')!==body.recipient||(cur.recipientPhone||'')!==body.recipientPhone||(cur.deliveryNote||'')!==body.deliveryNote||cur.card!==body.card||cur.cardMsg!==body.cardMsg||cur.buildNotes!==body.buildNotes||cur.notes!==body.notes||cur.type!==body.type||cur.channel!==body.channel) ent.push(['Pedido editado','Dados do cliente, entrega ou observações']);
     if(!ent.length) ent.push(['Pedido salvo','Sem alterações de conteúdo']);
     if(cur.status==='rascunho'&&release){ if((await releaseOrder({...cur,items:body.items,noProd:body.noProd},pt,ent))===false) return false; }
@@ -583,7 +586,7 @@ function orderRow(o){
     <div class="row between"><span class="onum">${orderNum(o)}</span><span class="row" style="gap:6px">${flags(o)}${chip(o)}</span></div>
     <div class="otitle">${esc(o.client.name)} · ${esc(itemsText(o))}</div>
     ${thumbsHTML(o)}
-    <div class="ometa"><span>${fDS(o.date)} ${o.time||'sem horário'}</span><span>${TYPES[o.type]}</span><span>${CHANNELS[o.channel]}</span><span>${money(o.total)} · ${PAYS[o.pay.status]}</span></div>
+    <div class="ometa"><span>${fDS(o.date)} ${o.time||'sem horário'}</span><span>${TYPES[o.type]}</span><span>${CHANNELS[o.channel]}</span><span>${money(o.total)} · ${PAYS[o.pay.status]}${o.pay.status==='sinal'&&owed(o)?' (falta '+money(owed(o))+')':''}</span></div>
     ${pa?`<div class="row"><button class="btn primary" data-act="${pa.a}" data-id="${o.id}">${pa.l}</button></div>`:''}
   </article>`;
 }
@@ -758,7 +761,7 @@ function drvCard(o,k){
     <div class="small">${esc(o.address||'Sem endereço')}</div>
     <div class="ometa"><span>${fDS(o.date)} ${o.time||'sem horário'}</span><span>${esc(itemsText(o))}</span></div>
     ${o.deliveryNote?`<div class="cardmsg">Obs.: ${esc(o.deliveryNote)}</div>`:''}
-    ${pend?`<div class="cardmsg">Pagamento ${PAYS[o.pay.status].toLowerCase()}: combine com o atendimento antes de entregar.</div>`:''}
+    ${pend?`<div class="cardmsg">Falta receber ${money(owed(o))}. Combine com o atendimento antes de entregar.</div>`:''}
     ${o.status==='entrega_problema'&&d.problem?`<div class="cardmsg">Problema: ${esc(d.problem)}</div>`:''}
     <div class="row" style="flex-wrap:wrap;gap:8px">
       ${pa?`<button class="btn primary lg" data-act="${pa.a}" data-id="${o.id}">${pa.l}</button>`:''}
@@ -1083,7 +1086,7 @@ function openDrawer(id){ drawerId=id; refreshDrawer(); LY('drawer').hidden=false
 function refreshDrawer(){ const o=S.orders[drawerId]; if(!o){ closeLayer('drawer'); return; } const l=LY('drawer'), sc=l.firstElementChild?l.firstElementChild.scrollTop:0; l.innerHTML=drawerHTML(o); l.hidden=false; if(l.firstElementChild) l.firstElementChild.scrollTop=sc; }
 
 /* ---------- ficha de produção ---------- */
-const payLine=o=>o.pay&&o.pay.status==='pago'?'PAGO':o.pay&&o.pay.status==='sinal'?'SINAL PAGO - COBRAR O RESTANTE':'FALTA RECEBER: '+money(o.total);
+const payLine=o=>o.pay&&o.pay.status==='pago'?'PAGO':'FALTA RECEBER: '+money(owed(o));
 const cardLine=o=>o.card==='com'?('COM CARTAO'+(o.cardMsg?': "'+o.cardMsg+'"':'')):o.card==='sem'?'SEM CARTAO':'CARTAO A DEFINIR';
 function fichaText(o){
   const ent=o.type==='entrega';
@@ -1151,15 +1154,16 @@ function formHTML(){
     <section class="stack"><h3>Produtos</h3><div class="pillbtns">${prods.map(p=>`<button type="button" class="btn sm" data-act="f-add" data-pid="${p.id}">+ ${esc(p.name)}</button>`).join('')}<button type="button" class="btn sm ghost" data-act="f-addfree">+ Item avulso</button></div>
       ${prods.length?'':'<span class="muted small">Nenhum produto cadastrado. Use "Item avulso" ou peça ao administrador para cadastrar produtos.</span>'}
       ${F.items.map(itemRowHTML).join('')||'<div class="empty">Toque em um produto acima para adicionar.</div>'}</section>
-    <section class="stack"><h3>Cartão</h3><div class="seg" role="radiogroup" aria-label="Cartão">${rchip('card','','Definir depois')}${rchip('card','com','Com cartão')}${rchip('card','sem','Sem cartão')}</div>
-      ${F.card==='com'?`<label class="fld"><span>Mensagem do cartão (se já tiver)</span><textarea class="txt" data-f="cardMsg">${esc(F.cardMsg)}</textarea></label>`:'<p class="muted small" style="margin:0">O cartão é feito no atendimento; a confirmação acontece quando o pedido subir.</p>'}</section>
     ${(oBN||oNT||oPH||obsAdd)?`<section class="stack">
       ${oBN?`<label class="fld"><span>Observações de montagem (a produção vê)</span><textarea class="txt" data-f="buildNotes">${esc(F.buildNotes)}</textarea></label>`:''}
       ${oNT?`<label class="fld"><span>Observações internas (só atendimento)</span><textarea class="txt" data-f="notes">${esc(F.notes)}</textarea></label>`:''}
       ${oPH?`<div class="fld"><span>Fotos de referência</span><div class="thumbs">${F.photos.map((p,i)=>`<span><img src="${esc(photoURL(p.id))}" alt="Referência"><br><button type="button" class="btn sm ghost" data-act="f-photo-del" data-i="${i}">Remover</button></span>`).join('')}</div>
         ${assets?'<input type="file" id="fo-photo" accept="image/*" multiple class="inp">':'<span class="muted small">O envio de fotos não está disponível para o seu acesso. Peça ao administrador para ajustar o compartilhamento.</span>'}</div>`:''}
       ${obsAdd?`<div class="chips">${obsAdd}</div>`:''}</section>`:''}
-    <section class="stack"><h3>Pagamento</h3><div class="grid2"><div class="fld"><span>Forma</span>${chipsOf('payMethod',PAYM)}</div><div class="fld"><span>Situação</span>${chipsOf('payStatus',PAYS)}</div></div>
+    <section class="stack"><h3>Cartão</h3><div class="seg" role="radiogroup" aria-label="Cartão">${rchip('card','','Definir depois')}${rchip('card','com','Com cartão')}${rchip('card','sem','Sem cartão')}</div>
+      ${F.card==='com'?`<label class="fld"><span>Mensagem do cartão (se já tiver)</span><textarea class="txt" data-f="cardMsg">${esc(F.cardMsg)}</textarea></label>`:'<p class="muted small" style="margin:0">O cartão é feito no atendimento; a confirmação acontece quando o pedido subir.</p>'}</section>
+    <section class="stack"><h3>Pagamento</h3><div class="grid2"><div class="fld"><span>Forma</span>${chipsOf('payMethod',PAYM_FORM[F.payMethod]?PAYM_FORM:{...PAYM_FORM,[F.payMethod]:PAYM[F.payMethod]||F.payMethod})}</div><div class="fld"><span>Situação</span>${chipsOf('payStatus',PAYS)}</div></div>
+      ${F.payStatus==='sinal'?`<label class="fld"><span>Falta receber (R$) *</span><input class="inp" type="number" min="0" step="0.01" data-f="remaining" value="${esc(F.remaining)}" placeholder="Quanto ainda falta pagar"></label>`:''}
       ${(oFee||oDisc)?`<div class="grid2">${oFee?`<label class="fld"><span>Taxa de entrega (R$)</span><input class="inp" type="number" min="0" step="0.01" data-f="fee" value="${esc(F.fee)}"></label>`:''}${oDisc?`<label class="fld"><span>Desconto (R$)</span><input class="inp" type="number" min="0" step="0.01" data-f="discount" value="${esc(F.discount)}"></label>`:''}</div>`:''}
       ${payAdd?`<div class="chips">${payAdd}</div>`:''}
       <div class="row between"><span class="muted">Valor total</span><span class="tot" id="f-tot">${money(fToOrder(F).total)}</span></div></section>
@@ -1185,7 +1189,7 @@ LY('form').addEventListener('input',e=>{
   if(t.dataset.f==='phone'){ const c=S.clients['c'+digits(t.value)]; if(c&&!FM.name){ FM.name=c.name; $('#fo-name').value=c.name; } }
   if(t.dataset.f==='name'){ const c=arr('clients').find(c=>c.name.toLowerCase()===t.value.trim().toLowerCase()); if(c&&!FM.phone){ FM.phone=c.phone; $('#fo-phone').value=c.phone; } }
   if(t.dataset.f==='type') FM.recOpen=undefined;
-  if(['type','card','noTime'].includes(t.dataset.f)) renderForm(); else liveForm();
+  if(['type','card','noTime','payStatus'].includes(t.dataset.f)) renderForm(); else liveForm();
 });
 // Reduz a foto antes de enviar: lado maior até 1600 px, JPEG com qualidade ajustada para ficar perto de 350 KB.
 // Se algo falhar (formato que o navegador não abre), envia o arquivo original.
@@ -1376,7 +1380,7 @@ function slipHTML(o){
     <div class="s-l">DATA/HORARIO:</div><div class="s-v s-big">${ent?'ENTREGA':'RETIRADA'} ${o.time||'sem horario'}<br>${fDS(o.date)}</div>
     <div class="s-l">REMETENTE:</div><div class="s-v">${esc(o.client.name)}</div>
     <div class="s-l">FONE:</div><div class="s-v">${esc(o.client.phone)}</div><hr>
-    <div><b>${esc(cardLine(o))}</b></div>${o.notes?`<div class="s-w">Obs: ${esc(o.notes)}</div>`:''}${(!o.pay||o.pay.status==='pendente')?`<div class="s-b s-r">${esc(payLine(o))}</div>`:`<div><b>${esc(payLine(o))}</b></div>`}<hr>
+    <div><b>${esc(cardLine(o))}</b></div>${o.notes?`<div class="s-w">Obs: ${esc(o.notes)}</div>`:''}${(!o.pay||o.pay.status!=='pago')?`<div class="s-b s-r">${esc(payLine(o))}</div>`:`<div><b>${esc(payLine(o))}</b></div>`}<hr>
     <div class="s-f">Cole na embalagem e envie<br>junto com o pedido.</div><div class="s-f small">Impresso ${fT(now())}${me?' por '+esc(me.name):''}</div></div>`;
 }
 const SLIP_CSS=`@page{size:80mm auto;margin:0}*{box-sizing:border-box}body{margin:0;background:#fff;color:#000}.slip{width:72mm;margin:0 auto;padding:3mm 2mm;font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.3}.s-h{text-align:center;font-weight:700}.s-n{text-align:center;font-weight:700;font-size:40px;line-height:1.1;margin:4px 0}.s-b{text-align:center;font-weight:700;border:2px solid #000;margin:6px 0;padding:2px}.s-l{font-weight:700;font-size:13px;margin-top:8px;border-top:1px solid #000;padding-top:3px}.s-v{margin-bottom:2px}.s-big{font-weight:700;font-size:16px}hr{border:0;border-top:1px dashed #000;margin:7px 0}svg{display:block;margin:0 auto;max-width:100%}.s-i{margin-bottom:5px;font-weight:700}.s-i span{font-weight:400}.s-f{text-align:center;margin-top:6px}.small{font-size:11px}.s-v,.s-i span,.s-f,.s-w{-webkit-text-stroke:.3px #000}.s-big{-webkit-text-stroke:0}.s-r{font-size:16px;-webkit-text-stroke:0}.s-dn{border:2px solid #000;padding:2px 3px;margin:3px 0 4px;font-weight:700;-webkit-text-stroke:0}`;

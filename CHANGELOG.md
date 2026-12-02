@@ -3,6 +3,11 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
+## v1.17 (commit: a definir na publicação)
+- Pagamento "Sinal pago" abre o campo "Falta receber (R$)", obrigatório; a ficha, o cartão do entregador e a lista mostram "FALTA RECEBER: R$ valor" (e não mais o texto genérico de cobrar o restante).
+- Formas de pagamento no formulário: só Pix, Dinheiro e Cartão (pedidos antigos com Transferência/Outro continuam exibindo a forma original).
+- Formulário: observação de montagem, observação interna e foto de referência passam para logo abaixo dos Produtos (antes do Cartão).
+
 ## v1.16 (commit 0bd3302)
 - Formulário de novo pedido mais rápido (computador e celular), com todos os campos mantidos:
   - Canal, tipo, forma e situação do pagamento, cartão, urgente e "não passa pela produção" viram botões de 1 toque.
