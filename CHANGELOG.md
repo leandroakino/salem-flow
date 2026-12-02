@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.16 (commit: a definir na publicação)
+## v1.16 (commit 0bd3302)
 - Formulário de novo pedido mais rápido (computador e celular), com todos os campos mantidos:
   - Canal, tipo, forma e situação do pagamento, cartão, urgente e "não passa pela produção" viram botões de 1 toque.
   - Data com Hoje / Amanhã / Outra data; horário com "Sem horário" ao lado.
