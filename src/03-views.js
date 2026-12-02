@@ -52,7 +52,7 @@ function prodCard(o){
   return `<article class="ocard ${isLate(o)?'late':''}" style="--c:var(--s-${ST[o.status].c})" data-act="o-open" data-id="${o.id}">
     <div class="row between"><span class="onum">${orderNum(o)}</span><span class="row" style="gap:6px">${flags(o)}</span></div>
     <div class="otitle">${esc(prodItemsText(o))}</div>
-    <div class="ometa"><span>Para ${o.time?o.time:'(sem horário)'} · ${fDS(o.date)}</span><span>${TYPES[o.type]}</span>${o.status==='em_transporte'?'<span>Em transporte</span>':''}</div>
+    <div class="ometa"><span>Para ${whenLabel(o,'(sem horário)')} · ${fDS(o.date)}</span><span>${TYPES[o.type]}</span>${o.status==='em_transporte'?'<span>Em transporte</span>':''}</div>
     ${thumbsHTML(o)}${descs}
     ${o.buildNotes?`<div class="ometa">Montagem: ${esc(o.buildNotes)}</div>`:''}
     ${o.block&&o.status==='bloqueado'?`<div class="cardmsg">Bloqueio: ${esc(o.block.reason)}</div>`:''}
@@ -67,7 +67,7 @@ function orderRow(o){
     <div class="row between"><span class="onum">${orderNum(o)}</span><span class="row" style="gap:6px">${flags(o)}${chip(o)}</span></div>
     <div class="otitle">${esc(o.client.name)} · ${esc(itemsText(o))}</div>
     ${thumbsHTML(o)}
-    <div class="ometa"><span>${fDS(o.date)} ${o.time||'sem horário'}</span><span>${TYPES[o.type]}</span><span>${CHANNELS[o.channel]}</span><span>${money(o.total)} · ${PAYS[o.pay.status]}${o.pay.status==='sinal'&&owed(o)?' (falta '+money(owed(o))+')':''}</span></div>
+    <div class="ometa"><span>${fDS(o.date)} ${whenLabel(o,'sem horário')}</span><span>${TYPES[o.type]}</span><span>${CHANNELS[o.channel]}</span><span>${money(o.total)} · ${PAYS[o.pay.status]}${o.pay.status==='sinal'&&owed(o)?' (falta '+money(owed(o))+')':''}</span></div>
     ${pa?`<div class="row"><button class="btn primary" data-act="${pa.a}" data-id="${o.id}">${pa.l}</button></div>`:''}
   </article>`;
 }
@@ -193,7 +193,7 @@ function pedidosList(){
   if(PF.when==='hoje') L=L.filter(o=>o.date===todayKey());
   else if(PF.when==='amanha') L=L.filter(o=>o.date===dayKey(now()+864e5));
   else if(PF.when==='data'&&PF.date) L=L.filter(o=>o.date===PF.date);
-  if(PF.slot) L=L.filter(o=>{ if(!o.time) return false; const h=Number(o.time.slice(0,2)); return PF.slot==='manha'?h<12:PF.slot==='tarde'?h>=12&&h<18:h>=18; });
+  if(PF.slot) L=L.filter(o=>{ if(!o.time) return (o.period==='manha'&&PF.slot==='manha')||(o.period==='tarde'&&PF.slot==='tarde'); const h=Number(o.time.slice(0,2)); return PF.slot==='manha'?h<12:PF.slot==='tarde'?h>=12&&h<18:h>=18; });
   L.sort((a,b)=>PF.status==='abertos'||PF.status==='atrasados'?(deadline(a)||0)-(deadline(b)||0):b.num-a.num);
   if(!L.length) return '<div class="empty">Nenhum pedido encontrado com esses filtros.</div>';
   const groups=[['Rascunhos',['rascunho'],'gray'],['Liberados',['liberado','aguardando_prod'],'blue'],['Em produção',['em_producao','aguardando_material'],'amber'],['Problemas e bloqueios',['bloqueado','divergencia','entrega_problema'],'red'],['Finalizados',['finalizado'],'teal'],['Prontos para subir / em transporte',['pronto_subir','em_transporte'],'green'],['Aguardando retirada ou entrega',['recebido'],'green'],['Saiu para entrega',['saiu_entrega'],'sky'],['Concluídos',['concluido'],'gray'],['Cancelados',['cancelado'],'gray']];
@@ -240,7 +240,7 @@ function drvCard(o,k){
     <div class="otitle">${esc(o.recipient||o.client.name)}</div>
     ${o.recipient?`<div class="small muted">Comprador: ${esc(o.client.name)}</div>`:''}
     <div class="small">${esc(o.address||'Sem endereço')}</div>
-    <div class="ometa"><span>${fDS(o.date)} ${o.time||'sem horário'}</span><span>${esc(itemsText(o))}</span></div>
+    <div class="ometa"><span>${fDS(o.date)} ${whenLabel(o,'sem horário')}</span><span>${esc(itemsText(o))}</span></div>
     ${o.deliveryNote?`<div class="cardmsg">Obs.: ${esc(o.deliveryNote)}</div>`:''}
     ${pend?`<div class="cardmsg">Falta receber ${money(owed(o))}. Combine com o atendimento antes de entregar.</div>`:''}
     ${o.status==='entrega_problema'&&d.problem?`<div class="cardmsg">Problema: ${esc(d.problem)}</div>`:''}
@@ -456,7 +456,7 @@ function tvCard(o,c,pi,big){
   const flag=o.status==='aguardando_material'?'Falta material':o.status==='bloqueado'?'Bloqueado':'';
   const ph=o.photos&&o.photos.length?`<img class="ph" src="${esc(photoURL(o.photos[0].id))}" alt="Foto de referência" data-act="photo-zoom" data-src="${esc(photoURL(o.photos[0].id))}">`:'';
   return `<article class="tvi ${w.k} ${big?'big':''} ${on?'fx-'+fx.k:''}" ${on?`style="animation-delay:${-el}ms,${600-el}ms"`:''} data-act="o-open" data-id="${o.id}">${on?`<span class="tvtag">${fx.k==='new'?'NOVO':'MOVIDO'}</span>`:''}
-    <div class="tvh"><span><span class="n">${orderNum(o)}</span><span class="ty">${o.type==='entrega'?'Entrega':'Retirada'}${o.date&&o.date!==todayKey()?' · '+fDS(o.date):''}</span></span><span class="tvt"><b>${esc(o.time||'--:--')}</b><small data-dl="${dl==null?'':dl}">${w.t}</small></span></div>
+    <div class="tvh"><span><span class="n">${orderNum(o)}</span><span class="ty">${o.type==='entrega'?'Entrega':'Retirada'}${o.date&&o.date!==todayKey()?' · '+fDS(o.date):''}</span></span><span class="tvt"><b>${esc(whenLabel(o,'--:--'))}</b><small data-dl="${dl==null?'':dl}">${w.t}</small></span></div>
     <div class="tvb">${rows}${flag?`<span class="flag">${flag}</span>`:''}${o.buildNotes?`<p class="nt">Montagem: ${esc(o.buildNotes)}</p>`:''}</div>${ph}</article>`;
 }
 function tvListHTML(L,c,pi){

@@ -3,6 +3,10 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
+## v1.18 (commit: a definir na publicação)
+- Horário: botões "Manhã" e "Tarde" (para quem não tem horário específico), ao lado de "Sem horário" e do horário combinado. Aparecem na ficha, no detalhe, nas listas e no filtro de horário; o prazo de atraso considera manhã até 12:00 e tarde até 18:00.
+- Painel da TV: mostra manhã/tarde (requer atualizar a função tv_feed no Supabase com o campo "period").
+
 ## v1.17.2 (commit f0e1cda)
 - Formulário: o tipo abre em "Entrega" e a opção "Venda imediata" sai do formulário (pedidos antigos desse tipo continuam sendo exibidos e editáveis).
 

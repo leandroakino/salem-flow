@@ -125,8 +125,9 @@ async function nextNum(){
 }
 
 /* ---------- regras de negócio ---------- */
+const whenLabel=(o,empty)=>o.time||(o.period==='manha'?'manhã':o.period==='tarde'?'tarde':empty);
 function deadline(o){
-  if(!o.date) return null; const [y,m,d]=o.date.split('-').map(Number); const [hh,mm]=(o.time||'23:59').split(':').map(Number);
+  if(!o.date) return null; const [y,m,d]=o.date.split('-').map(Number); const [hh,mm]=(o.time||(o.period==='manha'?'12:00':o.period==='tarde'?'18:00':'23:59')).split(':').map(Number);
   return new Date(y,m-1,d,hh,mm).getTime();
 }
 const isActive=o=>o.status!=='concluido'&&o.status!=='cancelado'&&o.status!=='rascunho';
@@ -183,19 +184,19 @@ function validate(F){
   if(digits(F.phone).length<8) B('phone','Informe o telefone com DDD');
   if(!F.date) B('date','Defina a data de entrega ou retirada');
   else if(F.date<todayKey()) W('date','A data é anterior a hoje');
-  if(!F.time&&!F.noTime) B('time','Defina o horário ou marque "Sem horário marcado"');
+  if(!F.time&&!F.noTime&&!F.period) B('time','Defina o horário, escolha manhã/tarde ou marque "Sem horário"');
   if(F.type==='entrega'&&!F.address.trim()) B('address','Entrega sem endereço');
   if((Number(F.discount)||0)>calcSub(F.items)) B('discount','Desconto maior que o valor dos produtos');
   if(!F.payStatus) B('payStatus','marcar a situação do pagamento (pendente, sinal pago ou pago)');
   if(F.payStatus==='sinal'){ const r=Number(F.remaining)||0, tot=fToOrder(F).total; if(!(r>0)) B('remaining','Informe quanto falta receber (sinal pago)'); else if(r>tot) B('remaining','O valor que falta receber é maior que o total'); }
   return e;
 }
-function newF(){return {id:null,key:uid(),name:'',phone:'',channel:'whatsapp',type:'entrega',date:todayKey(),time:'',noTime:false,address:'',items:[],photos:[],card:'',cardMsg:'',buildNotes:'',notes:'',payMethod:'pix',payStatus:'',fee:0,discount:0,urgent:false,noProd:false,recipient:'',recipientPhone:'',deliveryNote:'',remaining:''};}
-function orderToF(o){return {id:o.id,key:o.key,name:o.client.name,phone:o.client.phone,channel:o.channel,type:o.type,date:o.date,time:o.time||'',noTime:!!o.noTime,address:o.address||'',items:(o.items||[]).map(i=>({...i})),photos:(o.photos||[]).map(p=>({...p})),card:o.card||'',cardMsg:o.cardMsg||'',buildNotes:o.buildNotes||'',notes:o.notes||'',payMethod:o.pay.method,payStatus:o.pay.status,fee:o.fee||0,discount:o.discount||0,urgent:!!o.urgent,noProd:!!o.noProd,recipient:o.recipient||'',recipientPhone:o.recipientPhone||'',deliveryNote:o.deliveryNote||'',remaining:(o.pay&&o.pay.remaining)||''};}
+function newF(){return {id:null,key:uid(),name:'',phone:'',channel:'whatsapp',type:'entrega',date:todayKey(),time:'',noTime:false,period:'',address:'',items:[],photos:[],card:'',cardMsg:'',buildNotes:'',notes:'',payMethod:'pix',payStatus:'',fee:0,discount:0,urgent:false,noProd:false,recipient:'',recipientPhone:'',deliveryNote:'',remaining:''};}
+function orderToF(o){return {id:o.id,key:o.key,name:o.client.name,phone:o.client.phone,channel:o.channel,type:o.type,date:o.date,time:o.time||'',noTime:!!o.noTime,period:o.period||'',address:o.address||'',items:(o.items||[]).map(i=>({...i})),photos:(o.photos||[]).map(p=>({...p})),card:o.card||'',cardMsg:o.cardMsg||'',buildNotes:o.buildNotes||'',notes:o.notes||'',payMethod:o.pay.method,payStatus:o.pay.status,fee:o.fee||0,discount:o.discount||0,urgent:!!o.urgent,noProd:!!o.noProd,recipient:o.recipient||'',recipientPhone:o.recipientPhone||'',deliveryNote:o.deliveryNote||'',remaining:(o.pay&&o.pay.remaining)||''};}
 function fToOrder(F){
   const items=F.items.map(i=>({productId:i.productId||'',name:i.name,category:i.category||'Outros',qty:Number(i.qty)||0,price:Number(i.price)||0,desc:(i.desc||'').trim(),isCustom:!!i.isCustom,direct:!!(S.products[i.productId]&&S.products[i.productId].direct)}));
   const sub=calcSub(items), fee=Number(F.fee)||0, discount=Number(F.discount)||0;
-  return {client:{name:F.name.trim(),phone:F.phone.trim()},channel:F.channel,type:F.type,date:F.date,time:F.noTime?'':F.time,noTime:!!F.noTime,address:F.type==='entrega'?F.address.trim():'',items,photos:F.photos,card:F.card,cardMsg:F.card==='com'?F.cardMsg.trim():'',buildNotes:F.buildNotes.trim(),notes:F.notes.trim(),pay:{method:F.payMethod,status:F.payStatus||'pendente',remaining:F.payStatus==='sinal'?(Number(F.remaining)||0):0},sub,fee,discount,total:Math.max(0,sub+fee-discount),urgent:!!F.urgent,noProd:!!F.noProd,recipient:(F.recipient||'').trim(),recipientPhone:(F.recipientPhone||'').trim(),deliveryNote:(F.deliveryNote||'').trim()};
+  return {client:{name:F.name.trim(),phone:F.phone.trim()},channel:F.channel,type:F.type,date:F.date,time:F.noTime?'':F.time,noTime:!!F.noTime,period:(F.noTime||F.time)?'':(F.period||''),address:F.type==='entrega'?F.address.trim():'',items,photos:F.photos,card:F.card,cardMsg:F.card==='com'?F.cardMsg.trim():'',buildNotes:F.buildNotes.trim(),notes:F.notes.trim(),pay:{method:F.payMethod,status:F.payStatus||'pendente',remaining:F.payStatus==='sinal'?(Number(F.remaining)||0):0},sub,fee,discount,total:Math.max(0,sub+fee-discount),urgent:!!F.urgent,noProd:!!F.noProd,recipient:(F.recipient||'').trim(),recipientPhone:(F.recipientPhone||'').trim(),deliveryNote:(F.deliveryNote||'').trim()};
 }
 async function upsertClient(F){
   const d=digits(F.phone); if(!d) return; const id='c'+d; const cur=S.clients[id]||{};
@@ -209,7 +210,7 @@ async function saveOrder(F,release){
   if(F.id){
     const cur=S.orders[F.id]; const ent=[]; const pt={...body};
     if(JSON.stringify(cur.items)!==JSON.stringify(body.items)) ent.push(['Itens alterados',itemsText(body)]);
-    if(cur.date!==body.date||(cur.time||'')!==body.time) ent.push(['Prazo alterado',`${fDS(cur.date)} ${cur.time||'s/h'} → ${fDS(body.date)} ${body.time||'s/h'}`]);
+    if(cur.date!==body.date||(cur.time||'')!==body.time||(cur.period||'')!==body.period) ent.push(['Prazo alterado',`${fDS(cur.date)} ${whenLabel(cur,'s/h')} → ${fDS(body.date)} ${whenLabel(body,'s/h')}`]);
     if(cur.pay.method!==body.pay.method||cur.pay.status!==body.pay.status||(cur.pay.remaining||0)!==body.pay.remaining||cur.total!==body.total) ent.push(['Pagamento atualizado',`${PAYS[body.pay.status]} · ${money(body.total)}`]);
     if(cur.client.name!==body.client.name||cur.client.phone!==body.client.phone||cur.address!==body.address||(cur.recipient||'')!==body.recipient||(cur.recipientPhone||'')!==body.recipientPhone||(cur.deliveryNote||'')!==body.deliveryNote||cur.card!==body.card||cur.cardMsg!==body.cardMsg||cur.buildNotes!==body.buildNotes||cur.notes!==body.notes||cur.type!==body.type||cur.channel!==body.channel) ent.push(['Pedido editado','Dados do cliente, entrega ou observações']);
     if(!ent.length) ent.push(['Pedido salvo','Sem alterações de conteúdo']);
@@ -249,7 +250,7 @@ function pendencies(){
     const on=orderNum(o), ref={oid:o.id};
     if(o.status==='rascunho'){ add(1,`${on} é um rascunho ainda não liberado (${o.client?.name||'sem cliente'})`,['atendimento'],ref); return; }
     if(!isActive(o)) return;
-    if(isLate(o)) add(3,`${on} atrasado: prazo ${fDS(o.date)} ${o.time||''} · ${stLabel(o)}`,ALL,ref);
+    if(isLate(o)) add(3,`${on} atrasado: prazo ${fDS(o.date)} ${whenLabel(o,'')} · ${stLabel(o)}`,ALL,ref);
     else if(isSoon(o)) add(2,`${on} vence em ${dur(deadline(o)-now())} · ${stLabel(o)}`,ALL,ref);
     if(o.status==='liberado') add(2,`${on} liberado e sem responsável: ${itemsText(o)}`,['producao'],ref);
     if(o.status==='divergencia') add(3,`${on} em correção: ${o.div?.label||''}. ${o.div?.note||''}`,['producao','atendimento'],ref);

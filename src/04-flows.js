@@ -56,7 +56,7 @@ function drawerHTML(o){
     ${o.div&&o.status==='divergencia'?`<div class="cardmsg">Divergência: ${esc(o.div.label)}. ${esc(o.div.note)} (${esc(o.div.by)}, ${fDT(o.div.at)})</div>`:''}
     ${o.confReq?'<div class="cardmsg">A produção pediu conferência deste pedido.</div>':''}
     <div class="card"><h3>Itens</h3><div class="stack" style="margin-top:8px">${(o.items||[]).map(i=>`<div><b>${i.qty}× ${esc(i.name)}</b>${(prodOnly||drv)?'':` <span class="muted">${money(i.price)} cada</span>`}${i.desc?`<div class="cardmsg">${esc(i.desc)}</div>`:''}</div>`).join('')}</div>${thumbsHTML(o)}</div>
-    <dl class="kv">${kv('Entrega/retirada',`${fDS(o.date)} às ${o.time||'(sem horário)'} · ${TYPES[o.type]}`)}${prodOnly?'':kv('Cliente',`${esc(o.client.name)} · ${esc(o.client.phone)}`)}${prodOnly?'':kv(o.type==='entrega'?'Destinatário':'Quem retira',o.recipient?esc(o.recipient)+(o.recipientPhone?' · '+esc(o.recipientPhone):''):'')}${kv(o.type==='entrega'?'Obs. da entrega':'Obs. da retirada',esc(o.deliveryNote))}${prodOnly?'':kv('Endereço',esc(o.address))}${prodOnly?'':kv('Cartão',o.card==='com'?`"${esc(o.cardMsg)}" (${o.cardDone?'feito':'a fazer'})`:o.card==='sem'?'Sem cartão':'A definir pelo atendimento')}${kv('Montagem',esc(o.buildNotes))}${(prodOnly||drv)?'':kv('Obs. internas',esc(o.notes))}${(prodOnly||drv)?'':kv('Canal',CHANNELS[o.channel])}${prodOnly?'':kv('Pagamento',`${PAYM[o.pay.method]} · ${PAYS[o.pay.status]}`)}${(prodOnly||drv)?'':kv('Valores',`Produtos ${money(o.sub)} + taxa ${money(o.fee)} − desconto ${money(o.discount)} = <b>${money(o.total)}</b>`)}${isAdm()?kv('Responsável',esc(o.responsible)):''}${kv('Retirada/entrega',dl_.who?`Retirado por ${esc(dl_.who)} (${esc(dl_.by)}, ${fDT(dl_.at)})${dl_.obs?'. '+esc(dl_.obs):''}`:dl_.receivedBy?`Recebido por ${esc(dl_.receivedBy)}, entregue por ${esc(dl_.driver||'')} ${dl_.obs?'. '+esc(dl_.obs):''}`:dl_.driver?`Entregador: ${esc(dl_.driver)}`:'')}</dl>
+    <dl class="kv">${kv('Entrega/retirada',`${fDS(o.date)} às ${whenLabel(o,'(sem horário)')} · ${TYPES[o.type]}`)}${prodOnly?'':kv('Cliente',`${esc(o.client.name)} · ${esc(o.client.phone)}`)}${prodOnly?'':kv(o.type==='entrega'?'Destinatário':'Quem retira',o.recipient?esc(o.recipient)+(o.recipientPhone?' · '+esc(o.recipientPhone):''):'')}${kv(o.type==='entrega'?'Obs. da entrega':'Obs. da retirada',esc(o.deliveryNote))}${prodOnly?'':kv('Endereço',esc(o.address))}${prodOnly?'':kv('Cartão',o.card==='com'?`"${esc(o.cardMsg)}" (${o.cardDone?'feito':'a fazer'})`:o.card==='sem'?'Sem cartão':'A definir pelo atendimento')}${kv('Montagem',esc(o.buildNotes))}${(prodOnly||drv)?'':kv('Obs. internas',esc(o.notes))}${(prodOnly||drv)?'':kv('Canal',CHANNELS[o.channel])}${prodOnly?'':kv('Pagamento',`${PAYM[o.pay.method]} · ${PAYS[o.pay.status]}`)}${(prodOnly||drv)?'':kv('Valores',`Produtos ${money(o.sub)} + taxa ${money(o.fee)} − desconto ${money(o.discount)} = <b>${money(o.total)}</b>`)}${isAdm()?kv('Responsável',esc(o.responsible)):''}${kv('Retirada/entrega',dl_.who?`Retirado por ${esc(dl_.who)} (${esc(dl_.by)}, ${fDT(dl_.at)})${dl_.obs?'. '+esc(dl_.obs):''}`:dl_.receivedBy?`Recebido por ${esc(dl_.receivedBy)}, entregue por ${esc(dl_.driver||'')} ${dl_.obs?'. '+esc(dl_.obs):''}`:dl_.driver?`Entregador: ${esc(dl_.driver)}`:'')}</dl>
     ${sec.length?`<div class="pillbtns">${sec.map(s=>`<button class="btn sm" data-act="${s.a}" data-id="${o.id}">${s.l}</button>`).join('')}</div>`:''}
     <div class="card"><h3>Linha do tempo</h3><div class="tl" style="margin-top:8px">${tl.map(([l,t],i)=>`<div><b>${l}</b> · ${fDT(t)}${i&&tl[i-1]?` <span class="muted">(+${dur(t-tl[i-1][1])})</span>`:''}</div>`).join('')}</div></div>
     <div class="card"><h3>Histórico de alterações</h3><div class="hist" style="margin-top:8px">${[...(o.history||[])].reverse().map(h=>`<div><b>${esc(h.act)}</b>${h.detail?': '+esc(h.detail):''}<div class="muted">${esc(h.by)} · ${fDT(h.at)}</div></div>`).join('')}</div></div>
@@ -76,7 +76,7 @@ function fichaText(o){
   L.push('','Descrição:'); (o.items||[]).forEach(i=>{ L.push(`- ${i.qty}× ${i.name}${i.desc?': '+i.desc:''}`); });
   if(o.buildNotes) L.push('Montagem: '+o.buildNotes);
   if(ent) L.push('',`Endereço: ${o.address}`);
-  L.push('',`Data/horário: ${fDS(o.date)} às ${o.time||'(sem horário)'} (${TYPES[o.type]})`,'',`Remetente: ${o.client.name}`,`Fone: ${o.client.phone}`,'');
+  L.push('',`Data/horário: ${fDS(o.date)} às ${whenLabel(o,'(sem horário)')} (${TYPES[o.type]})`,'',`Remetente: ${o.client.name}`,`Fone: ${o.client.phone}`,'');
   L.push('Cartão: '+cardLine(o)); if(o.notes) L.push('Obs.: '+o.notes); L.push('Pagamento: '+payLine(o));
   return L.join('\n');
 }
@@ -126,7 +126,7 @@ function formHTML(){
       <div class="fld full"><span>Canal</span>${chipsOf('channel',CHANNELS)}</div></section>
     <section class="stack"><div class="seg" role="radiogroup" aria-label="Tipo de atendimento">${rchip('type','retirada','Retirada')}${rchip('type','entrega','Entrega')}${F.type==='imediata'?rchip('type','imediata','Venda imediata'):''}</div>
       <div class="grid2"><div class="fld"><span>Data *</span><div class="chips">${dchip('hoje','Hoje')}${dchip('amanha','Amanhã')}${dchip('outra','Outra data')}</div>${dsel==='outra'?`<input class="inp" type="date" data-f="date" value="${F.date}" aria-label="Data">`:''}</div>
-      <div class="fld"><span>Horário combinado</span><div class="chips"><input class="inp" style="width:auto;flex:1 1 120px" type="time" data-f="time" aria-label="Horário combinado" value="${F.noTime?'':esc(F.time)}" ${F.noTime?'disabled':''}>${cchip('noTime','Sem horário')}</div></div></div>
+      <div class="fld"><span>Horário</span><div class="chips"><button type="button" class="chip${F.period==='manha'?' on':''}" data-act="f-period" data-v="manha" aria-pressed="${F.period==='manha'}">Manhã</button><button type="button" class="chip${F.period==='tarde'?' on':''}" data-act="f-period" data-v="tarde" aria-pressed="${F.period==='tarde'}">Tarde</button>${cchip('noTime','Sem horário')}</div><div class="chips" style="margin-top:6px"><input class="inp" style="width:auto;flex:1 1 140px" type="time" data-f="time" aria-label="Horário combinado" value="${F.noTime?'':esc(F.time)}" ${F.noTime?'disabled':''}><span class="muted small">horário combinado</span></div></div></div>
       ${ent?`<label class="fld"><span>Endereço de entrega *</span><textarea class="txt" style="min-height:60px" data-f="address">${esc(F.address)}</textarea></label>`:''}
       ${recBlock}
       ${oDN?`<label class="fld"><span>${ent?'Observação da entrega (o entregador vê)':'Observação da retirada'}</span><textarea class="txt" style="min-height:56px" data-f="deliveryNote" placeholder="Ex.: se não tiver ninguém, pode deixar na loja ao lado">${esc(F.deliveryNote)}</textarea></label>`:''}
@@ -169,6 +169,8 @@ LY('form').addEventListener('input',e=>{
   if(t.dataset.f==='phone'){ const c=S.clients['c'+digits(t.value)]; if(c&&!FM.name){ FM.name=c.name; $('#fo-name').value=c.name; } }
   if(t.dataset.f==='name'){ const c=arr('clients').find(c=>c.name.toLowerCase()===t.value.trim().toLowerCase()); if(c&&!FM.phone){ FM.phone=c.phone; $('#fo-phone').value=c.phone; } }
   if(t.dataset.f==='type') FM.recOpen=undefined;
+  if(t.dataset.f==='time'&&t.value&&FM.period){ FM.period=''; LY('form').querySelectorAll('[data-act=f-period]').forEach(b=>{ b.classList.remove('on'); b.setAttribute('aria-pressed','false'); }); }
+  if(t.dataset.f==='noTime'&&FM.noTime) FM.period='';
   if(['type','card','noTime','payStatus'].includes(t.dataset.f)) renderForm(); else liveForm();
 });
 // Reduz a foto antes de enviar: lado maior até 1600 px, JPEG com qualidade ajustada para ficar perto de 350 KB.
@@ -347,7 +349,7 @@ H['o-open']=d=>openDrawer(d.id);
 H['pf-tog']=()=>{ PF.open=!PF.open; render(true); };
 H['o-new']=d=>{ const F=newF(); if(d.cid&&S.clients[d.cid]){ F.name=S.clients[d.cid].name; F.phone=S.clients[d.cid].phone; } openForm(F); };
 H['o-edit']=d=>openForm(orderToF(ordr(d)));
-H['o-dup']=d=>{ const F=orderToF(ordr(d)); openForm({...F,id:null,key:uid(),date:todayKey(),time:'',noTime:false,photos:[],urgent:false}); };
+H['o-dup']=d=>{ const F=orderToF(ordr(d)); openForm({...F,id:null,key:uid(),date:todayKey(),time:'',noTime:false,period:'',photos:[],urgent:false}); };
 H['o-release']=async d=>{ const o=ordr(d); const F=orderToF(o); if(validate(F).some(e=>e.block)){ toast('Faltam dados. Complete o pedido para liberar.',true); openForm(F); return; } if((await releaseOrder(o,{},[]))===false) return; const n=await waitOrder(o.id); if(n) fichaAfter(n,'Pedido liberado. Imprima a ficha e envie com o pedido.'); };
 function slipHTML(o){
   const ent=o.type==='entrega', dest=o.recipient||o.client.name;
@@ -357,7 +359,7 @@ function slipHTML(o){
     <div class="s-l">${ent?'DESTINATARIO:':'QUEM RETIRA:'}</div><div class="s-v s-big">${esc(dest)}</div>${o.recipient&&o.recipientPhone?`<div class="s-v">Fone dest.: ${esc(o.recipientPhone)}</div>`:''}${o.deliveryNote?`<div class="s-dn">${ent?'OBS. ENTREGA:':'OBS. RETIRADA:'} ${esc(o.deliveryNote)}</div>`:''}
     <div class="s-l">DESCRICAO:</div><div class="s-v">${items}${o.buildNotes?`<div class="s-w"><b>Montagem:</b> ${esc(o.buildNotes)}</div>`:''}</div>
     ${ent?`<div class="s-l">ENDERECO:</div><div class="s-v s-big">${esc(o.address)}</div>`:''}
-    <div class="s-l">DATA/HORARIO:</div><div class="s-v s-big">${ent?'ENTREGA':'RETIRADA'} ${o.time||'sem horario'}<br>${fDS(o.date)}</div>
+    <div class="s-l">DATA/HORARIO:</div><div class="s-v s-big">${ent?'ENTREGA':'RETIRADA'} ${whenLabel(o,'sem horario').replace('manhã','manha')}<br>${fDS(o.date)}</div>
     <div class="s-l">REMETENTE:</div><div class="s-v">${esc(o.client.name)}</div>
     <div class="s-l">FONE:</div><div class="s-v">${esc(o.client.phone)}</div><hr>
     <div><b>${esc(cardLine(o))}</b></div>${o.notes?`<div class="s-w">Obs: ${esc(o.notes)}</div>`:''}${(!o.pay||o.pay.status!=='pago')?`<div class="s-b s-r">${esc(payLine(o))}</div>`:`<div><b>${esc(payLine(o))}</b></div>`}<hr>
@@ -461,12 +463,13 @@ H['d-prob']=async d=>{ const o=ordr(d); const v=await ask({title:'Problema na en
 H['a-neg']=async d=>{ const o=ordr(d); if(!await confirmDlg('Liberar pedido bloqueado?',esc(o.block?o.block.reason:''),'Liberar e concluir')) return; await completeProduction(o); toast('Pedido pronto para subir.'); };
 H['f-open']=d=>{ FM.ui=FM.ui||{}; FM.ui[d.k]=true; renderForm(); setTimeout(()=>{ const e=d.k==='photos'?$('#fo-photo'):LY('form').querySelector('[data-f="'+d.k+'"]'); if(e) e.focus(); },30); };
 H['f-rec']=d=>{ const on=d.v==='1'; FM.recOpen=on; if(!on){ FM.recipient=''; FM.recipientPhone=''; } renderForm(); if(on) setTimeout(()=>{ const e=LY('form').querySelector('[data-f="recipient"]'); if(e) e.focus(); },30); };
+H['f-period']=d=>{ FM.period=(FM.period===d.v)?'':d.v; if(FM.period){ FM.time=''; FM.noTime=false; } renderForm(); };
 H['f-date']=d=>{ if(d.v==='hoje'){ FM.date=todayKey(); FM.dateOther=false; } else if(d.v==='amanha'){ FM.date=dayKey(now()+864e5); FM.dateOther=false; } else { FM.dateOther=true; } renderForm(); };
 H['f-add']=d=>{ const p=S.products[d.pid]; const ex=!p.custom&&FM.items.find(i=>i.productId===p.id); if(ex) ex.qty=(Number(ex.qty)||0)+1; else FM.items.push({productId:p.id,name:p.name,category:p.category,qty:1,price:p.price,desc:'',isCustom:!!p.custom}); renderForm(); };
 H['f-addfree']=()=>{ FM.items.push({productId:'',name:'Item avulso',category:'Outros',qty:1,price:0,desc:'',isCustom:true}); renderForm(); };
 H['f-del']=d=>{ FM.items.splice(Number(d.i),1); renderForm(); };
 H['f-photo-del']=d=>{ FM.photos.splice(Number(d.i),1); renderForm(); };
-const sigO=o=>JSON.stringify([o.items,o.date,o.time,o.buildNotes,o.address,o.recipient||'',o.recipientPhone||'',o.deliveryNote||'',o.card,o.cardMsg,o.client,o.type,o.urgent,o.notes]);
+const sigO=o=>JSON.stringify([o.items,o.date,o.time,o.period||'',o.buildNotes,o.address,o.recipient||'',o.recipientPhone||'',o.deliveryNote||'',o.card,o.cardMsg,o.client,o.type,o.urgent,o.notes]);
 H['f-save']=async(d,el)=>{ if(el.disabled) return; const rel=d.release==='1'; el.disabled=true; try{ const before=FM.id&&S.orders[FM.id], wasDraft=!before||before.status==='rascunho', sigBefore=before?sigO(before):''; const body=fToOrder(FM); const ok=await saveOrder(FM,rel); if(ok===false) return; closeLayer('form'); toast(rel?'Pedido liberado':'Pedido salvo'); const id=typeof ok==='string'?ok:null; FM=null;
   if(id&&((rel&&wasDraft)||(!wasDraft&&sigO(body)!==sigBefore))){ const o=await waitOrder(id); if(o) fichaAfter(o,wasDraft?'Pedido liberado. Imprima a ficha e envie com o pedido.':'Pedido alterado. Imprima a ficha nova e troque a antiga.'); } }finally{ el.disabled=false; } };
 H['mural-new']=async()=>{ const v=await ask({title:'Registrar ocorrência',ok:'Publicar no mural',fields:[{id:'t',label:'O que aconteceu?',type:'textarea',required:true}]}); if(v) await put('mural',uid(),{at:now(),by:me.name,role:me.role,text:v.t}); };
