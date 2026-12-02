@@ -76,7 +76,7 @@ const mock = `
     await page.fill('#fo-phone', '92 99999-1111');
     await page.fill('#fo-name', 'Maria Teste');
     await page.locator('textarea[data-f=desc]').fill('Buquê rosa e branco, estilo campestre');
-    await page.fill('input[data-f=time]', '23:30');
+    await page.fill('input[data-f=time]', '23:30'); await page.locator('input[data-f=payStatus][value=pendente]').check();
     await page.locator('input[data-f=card][value=com]').check();
     await page.locator('textarea[data-f=cardMsg]').fill('Feliz aniversário!');
     await page.waitForFunction(() => !document.querySelector('#f-release').disabled);
@@ -145,7 +145,7 @@ const mock = `
     await login('Atendimento 1'); await page.locator('.tab', { hasText: 'Pedidos' }).click(); await btn('+ Novo pedido').click(); await page.waitForSelector('#fo-phone');
     await page.fill('#fo-phone', '92 98888-2222'); await page.fill('#fo-name', 'João');
     await btn('+ Buquê de 6 rosas').click();
-    await page.fill('input[data-f=time]', '23:00');
+    await page.fill('input[data-f=time]', '23:00'); await page.locator('input[data-f=payStatus][value=pendente]').check();
     await page.waitForFunction(() => !document.querySelector('#f-release').disabled);
     await page.locator('#f-release').click(); await closeFicha();
     await page.waitForFunction(() => window.__store['orders/o0002']);
@@ -199,7 +199,7 @@ const mock = `
     await page.keyboard.press('Escape'); await login('Atendimento 1'); await page.locator('.tab', { hasText: 'Pedidos' }).click();
     await btn('+ Novo pedido').click(); await page.waitForSelector('#fo-phone');
     await page.fill('#fo-phone', '92 97777-3333'); await page.fill('#fo-name', 'Ana');
-    await btn('+ Caixa de chocolate').click(); await page.fill('input[data-f=time]', '22:00');
+    await btn('+ Caixa de chocolate').click(); await page.fill('input[data-f=time]', '22:00'); await page.locator('input[data-f=payStatus][value=pendente]').check();
     await page.locator('input[data-f=card][value=sem]').check();
     await page.waitForFunction(() => !document.querySelector('#f-release').disabled);
     await page.locator('#f-release').click(); await closeFicha();
@@ -210,7 +210,7 @@ const mock = `
     await btn('+ Novo pedido').click(); await page.waitForSelector('#fo-phone');
     await page.fill('#fo-phone', '92 96666-4444'); await page.fill('#fo-name', 'Beto');
     await btn('+ Item avulso').click(); await page.locator('textarea[data-f=desc]').fill('Ferrero Rocher 16 un');
-    await page.fill('input[data-f=time]', '21:00'); await page.locator('input[data-f=card][value=sem]').check();
+    await page.fill('input[data-f=time]', '21:00'); await page.locator('input[data-f=payStatus][value=pendente]').check(); await page.locator('input[data-f=card][value=sem]').check();
     await page.waitForFunction(() => !document.querySelector('#f-release').disabled);
     await page.locator('#f-release').click(); await closeFicha();
     await page.waitForFunction(() => Object.values(window.__store).some(d => d.client && d.client.name === 'Beto' && d.status === 'liberado'));
@@ -224,7 +224,7 @@ const mock = `
     await btn('+ Novo pedido').click(); await page.waitForSelector('#fo-phone');
     await page.fill('#fo-phone', '92 96666-5555'); await page.fill('#fo-name', 'Carla');
     await btn('+ Item avulso').click(); await page.locator('textarea[data-f=desc]').fill('Caixa de bombons');
-    await page.fill('input[data-f=time]', '20:00'); await page.locator('input[data-f=card][value=sem]').check();
+    await page.fill('input[data-f=time]', '20:00'); await page.locator('input[data-f=payStatus][value=pendente]').check(); await page.locator('input[data-f=card][value=sem]').check();
     await page.locator('input[data-f=noProd]').check();
     await page.waitForFunction(() => !document.querySelector('#f-release').disabled);
     const t = await page.locator('#f-release').innerText(); if (!/sem produ/.test(t)) throw new Error('label: ' + t);
@@ -304,7 +304,7 @@ const mock = `
     await page.locator('input[data-f=type][value=entrega]').check(); await page.locator('textarea[data-f=address]').fill('Rua das Acácias 77, quadra 5, Adrianópolis');
     await page.fill('input[data-f=recipient]', 'Maria Helena'); await page.fill('input[data-f=recipientPhone]', '92 95555-3030');
     await btn('+ Item avulso').click(); await page.locator('textarea[data-f=desc]').fill('Buquê de rosas');
-    await page.fill('input[data-f=time]', '15:00'); await page.locator('input[data-f=card][value=com]').check();
+    await page.fill('input[data-f=time]', '15:00'); await page.locator('input[data-f=payStatus][value=pendente]').check(); await page.locator('input[data-f=card][value=com]').check();
     await page.waitForFunction(() => !document.querySelector('#f-release').disabled);
     await page.locator('#f-release').click(); await page.waitForSelector('#slip');
     const txt = await page.locator('#slip').innerText();
