@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.17 (commit: a definir na publicação)
+## v1.17 (commit cd7606c)
 - Pagamento "Sinal pago" abre o campo "Falta receber (R$)", obrigatório; a ficha, o cartão do entregador e a lista mostram "FALTA RECEBER: R$ valor" (e não mais o texto genérico de cobrar o restante).
 - Formas de pagamento no formulário: só Pix, Dinheiro e Cartão (pedidos antigos com Transferência/Outro continuam exibindo a forma original).
 - Formulário: observação de montagem, observação interna e foto de referência passam para logo abaixo dos Produtos (antes do Cartão).
