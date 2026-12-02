@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.17.1 (commit: a definir na publicação)
+## v1.17.1 (commit 210d826)
 - Formulário: o canal já abre em WhatsApp (menos 1 toque no caso mais comum).
 - Formulário: a situação do pagamento abre sem nada marcado e é obrigatória para liberar o pedido ("Falta: marcar a situação do pagamento"), para não passar batido. Rascunho sem escolha é salvo como pendente.
 
