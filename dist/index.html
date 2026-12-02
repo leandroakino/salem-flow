@@ -240,7 +240,7 @@ body.is-tv #view{max-width:none;padding-left:0;padding-right:0}
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.17.1';
+const APP_VERSION='1.17.2';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -430,7 +430,7 @@ function validate(F){
   if(F.payStatus==='sinal'){ const r=Number(F.remaining)||0, tot=fToOrder(F).total; if(!(r>0)) B('remaining','Informe quanto falta receber (sinal pago)'); else if(r>tot) B('remaining','O valor que falta receber é maior que o total'); }
   return e;
 }
-function newF(){return {id:null,key:uid(),name:'',phone:'',channel:'whatsapp',type:'retirada',date:todayKey(),time:'',noTime:false,address:'',items:[],photos:[],card:'',cardMsg:'',buildNotes:'',notes:'',payMethod:'pix',payStatus:'',fee:0,discount:0,urgent:false,noProd:false,recipient:'',recipientPhone:'',deliveryNote:'',remaining:''};}
+function newF(){return {id:null,key:uid(),name:'',phone:'',channel:'whatsapp',type:'entrega',date:todayKey(),time:'',noTime:false,address:'',items:[],photos:[],card:'',cardMsg:'',buildNotes:'',notes:'',payMethod:'pix',payStatus:'',fee:0,discount:0,urgent:false,noProd:false,recipient:'',recipientPhone:'',deliveryNote:'',remaining:''};}
 function orderToF(o){return {id:o.id,key:o.key,name:o.client.name,phone:o.client.phone,channel:o.channel,type:o.type,date:o.date,time:o.time||'',noTime:!!o.noTime,address:o.address||'',items:(o.items||[]).map(i=>({...i})),photos:(o.photos||[]).map(p=>({...p})),card:o.card||'',cardMsg:o.cardMsg||'',buildNotes:o.buildNotes||'',notes:o.notes||'',payMethod:o.pay.method,payStatus:o.pay.status,fee:o.fee||0,discount:o.discount||0,urgent:!!o.urgent,noProd:!!o.noProd,recipient:o.recipient||'',recipientPhone:o.recipientPhone||'',deliveryNote:o.deliveryNote||'',remaining:(o.pay&&o.pay.remaining)||''};}
 function fToOrder(F){
   const items=F.items.map(i=>({productId:i.productId||'',name:i.name,category:i.category||'Outros',qty:Number(i.qty)||0,price:Number(i.price)||0,desc:(i.desc||'').trim(),isCustom:!!i.isCustom,direct:!!(S.products[i.productId]&&S.products[i.productId].direct)}));
@@ -1145,7 +1145,7 @@ function formHTML(){
     <section class="grid2"><label class="fld"><span>Telefone *</span><input class="inp" id="fo-phone" data-f="phone" inputmode="tel" value="${esc(F.phone)}" placeholder="(92) 9 0000-0000" autocomplete="off"></label>
       <label class="fld"><span>Nome do cliente *</span><input class="inp" id="fo-name" data-f="name" list="fo-clients" value="${esc(F.name)}" autocomplete="off"><datalist id="fo-clients">${arr('clients').map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist></label>
       <div class="fld full"><span>Canal</span>${chipsOf('channel',CHANNELS)}</div></section>
-    <section class="stack"><div class="seg" role="radiogroup" aria-label="Tipo de atendimento">${rchip('type','retirada','Retirada')}${rchip('type','entrega','Entrega')}${rchip('type','imediata','Venda imediata')}</div>
+    <section class="stack"><div class="seg" role="radiogroup" aria-label="Tipo de atendimento">${rchip('type','retirada','Retirada')}${rchip('type','entrega','Entrega')}${F.type==='imediata'?rchip('type','imediata','Venda imediata'):''}</div>
       <div class="grid2"><div class="fld"><span>Data *</span><div class="chips">${dchip('hoje','Hoje')}${dchip('amanha','Amanhã')}${dchip('outra','Outra data')}</div>${dsel==='outra'?`<input class="inp" type="date" data-f="date" value="${F.date}" aria-label="Data">`:''}</div>
       <div class="fld"><span>Horário combinado</span><div class="chips"><input class="inp" style="width:auto;flex:1 1 120px" type="time" data-f="time" aria-label="Horário combinado" value="${F.noTime?'':esc(F.time)}" ${F.noTime?'disabled':''}>${cchip('noTime','Sem horário')}</div></div></div>
       ${ent?`<label class="fld"><span>Endereço de entrega *</span><textarea class="txt" style="min-height:60px" data-f="address">${esc(F.address)}</textarea></label>`:''}
