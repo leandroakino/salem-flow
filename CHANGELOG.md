@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.19 (commit a definir)
+## v1.19 (commit d092802)
 - Produção sem cliques: saem "Iniciar produção" e "Pronto para subir". A ficha continua saindo na impressora ao liberar e o pedido continua na fila/TV.
 - Atendimento: um único botão "Recebi da produção" (aba Receber e no pedido) leva o pedido direto para "Aguardando retirada ou entrega". A baixa de estoque, quando houver ficha técnica, acontece nesse momento.
 - Aba Receber lista todos os pedidos que estão na produção, por prazo; a bolinha avisa quando chega pedido novo.
