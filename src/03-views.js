@@ -4,13 +4,11 @@ function primaryAction(o){
   const adm=isAdm(), prod=canProd(), att=canAtt();
   switch(o.status){
     case 'rascunho': return att?{a:'o-release',l:'Liberar para produção'}:null;
-    case 'liberado': case 'aguardando_prod': return prod?{a:'p-start',l:'Iniciar produção'}:null;
-    case 'em_producao': return prod?{a:'p-done',l:'Pronto para subir'}:null;
-    case 'aguardando_material': return prod?{a:'p-resume',l:'Material chegou, retomar'}:null;
+    case 'liberado': case 'aguardando_prod': case 'em_producao': return att?{a:'r-now',l:'Recebi da produção'}:null;
+    case 'aguardando_material': return prod?{a:'p-resume',l:'Material chegou, retomar'}:att?{a:'r-now',l:'Recebi da produção'}:null;
     case 'bloqueado': if(o.block&&o.block.negAuth) return adm?{a:'a-neg',l:'Autorizar estoque negativo'}:null; return prod?{a:'p-resume',l:'Resolvido, retomar'}:null;
-    case 'finalizado': return prod?{a:'p-ready',l:'Pronto para subir'}:null;
-    case 'pronto_subir': return att?{a:'r-now',l:'Confirmar recebimento'}:null;
-    case 'em_transporte': return att?{a:'r-now',l:'Confirmar recebimento'}:null;
+    case 'finalizado': case 'pronto_subir': return att?{a:'r-now',l:'Recebi da produção'}:null;
+    case 'em_transporte': return att?{a:'r-now',l:'Recebi da produção'}:null;
     case 'divergencia': return prod?{a:'p-fix',l:'Corrigido, reenviar'}:null;
     case 'recebido': if(isDrv()) return o.type==='entrega'?{a:'d-out',l:'Peguei para entregar'}:null; return att?(o.type==='entrega'?{a:'d-out',l:'Saiu para entrega'}:{a:'d-pick',l:'Retirada confirmada'}):null;
     case 'saiu_entrega': return (att||(isDrv()&&mine(o)))?{a:'d-done',l:isDrv()?'Entreguei':'Confirmar entrega'}:null;
@@ -26,7 +24,7 @@ function secondary(o){
   if(att) a.push({a:'o-dup',l:'Duplicar pedido'});
   if(prod&&['liberado','aguardando_prod','em_producao'].includes(o.status)) a.push({a:'p-wait',l:'Avisar falta de material'},{a:'p-problem',l:'Informar problema'});
   if(prod&&['em_producao','finalizado'].includes(o.status)&&!o.confReq) a.push({a:'p-confreq',l:'Solicitar conferência'});
-  if(att&&['pronto_subir','em_transporte'].includes(o.status)) a.push({a:'r-div',l:'Registrar divergência'});
+  if(att&&RECV_OK.includes(o.status)) a.push({a:'r-div',l:'Registrar divergência'});
   if((att||(isDrv()&&mine(o)))&&o.status==='saiu_entrega') a.push({a:'d-other',l:'Entregue a outra pessoa'},{a:'d-prob',l:'Problema na entrega'});
   if(att&&o.status==='recebido'&&o.type!=='entrega') a.push({a:'d-pick-other',l:'Retirada por outra pessoa'});
   a.push({a:'o-ficha',l:'Ficha do pedido'});
@@ -77,7 +75,7 @@ function orderRow(o){
 const DOT_TABS={
   pedidos:()=>true,
   fila:o=>!o.skipProd&&['liberado','aguardando_prod','em_producao','aguardando_material','bloqueado','divergencia'].includes(o.status),
-  receber:o=>['pronto_subir','em_transporte','divergencia'].includes(o.status),
+  receber:o=>RECV_OK.includes(o.status)||o.status==='divergencia',
   entregas:o=>['recebido','saiu_entrega','entrega_problema'].includes(o.status),
   minhas:o=>mine(o)
 };
@@ -225,10 +223,10 @@ function viewFila(){
 
 /* ---------- receber ---------- */
 function viewReceber(){
-  const O=arr('orders'); const trans=O.filter(o=>o.status==='em_transporte'), wait=O.filter(o=>o.status==='pronto_subir'), div=O.filter(o=>o.status==='divergencia');
+  const O=arr('orders'); const trans=O.filter(o=>o.status==='em_transporte'), wait=O.filter(o=>RECV_OK.includes(o.status)&&o.status!=='em_transporte').sort((a,b)=>(deadline(a)||9e15)-(deadline(b)||9e15)), div=O.filter(o=>o.status==='divergencia');
   const sec=(t,L,empty)=>`<div class="sec"><h2>${t} <span class="muted">(${L.length})</span></h2><div class="list" style="margin-top:10px">${L.map(prodCard).join('')||`<div class="empty">${empty}</div>`}</div></div>`;
-  return `<h2>Receber da produção</h2><div class="card row" style="margin:10px 0"><label class="fld grow"><span>Número do pedido que chegou</span><input class="inp" id="rcv-num" inputmode="numeric" placeholder="Ex.: 12"></label><button class="btn primary lg" data-act="r-find">Confirmar pelo número</button></div>
-    ${sec('A caminho do atendimento',trans,'Nada em transporte.')}${sec('Prontos, aguardando transporte',wait,'Nenhum pedido aguardando.')}${sec('Divergências em correção',div,'Nenhuma divergência aberta.')}`;
+  return `<h2>Receber da produção</h2><p class="muted small" style="margin:4px 0 0">A produção não precisa clicar. Quando o pedido chegar aqui em cima, toque em "Recebi da produção".</p><div class="card row" style="margin:10px 0"><label class="fld grow"><span>Número do pedido que chegou</span><input class="inp" id="rcv-num" inputmode="numeric" placeholder="Ex.: 12"></label><button class="btn primary lg" data-act="r-find">Confirmar pelo número</button></div>
+    ${sec('A caminho do atendimento',trans,'Nada em transporte.')}${sec('Na produção, aguardando chegar',wait,'Nenhum pedido na produção.')}${sec('Divergências em correção',div,'Nenhuma divergência aberta.')}`;
 }
 
 /* ---------- entregador ---------- */

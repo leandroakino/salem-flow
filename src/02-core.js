@@ -40,6 +40,8 @@ const ST={
   divergencia:{l:'Divergência: correção',c:'red'}, bloqueado:{l:'Problema / bloqueio',c:'red'}, saiu_entrega:{l:'Saiu para entrega',c:'sky'},
   entrega_problema:{l:'Problema na entrega',c:'red'}, concluido:{l:'Concluído',c:'gray'}, cancelado:{l:'Cancelado',c:'gray'}
 };
+/* v1.19: a produção não clica; o atendimento confirma 'Recebi' direto de qualquer etapa da produção */
+const RECV_OK=['liberado','aguardando_prod','em_producao','aguardando_material','finalizado','pronto_subir','em_transporte'];
 const PIPE=['liberado','aguardando_prod','em_producao','aguardando_material','bloqueado','finalizado','pronto_subir','em_transporte','divergencia'];
 const CHANNELS={presencial:'Presencial',whatsapp:'WhatsApp',instagram:'Instagram',outro:'Outro'};
 const TYPES={retirada:'Retirada',entrega:'Entrega',imediata:'Venda imediata'};
@@ -53,7 +55,7 @@ const PCAT=['Buquês','Arranjos','Cestas','Presentes','Plantas','Outros'];
 const LOSSM=['Flores murchas','Flores congeladas ou danificadas','Materiais quebrados','Produtos vencidos','Erros de montagem','Outros descartes'];
 const DIVT={produto_errado:'Produto errado',danificado:'Produto danificado',qtd_incorreta:'Quantidade incorreta',incompleto:'Pedido incompleto',nao_recebido:'Produto não recebido'};
 const ROLES={admin:'Administrador',atendimento:'Atendimento',producao:'Produção',entregador:'Entregador'};
-const STALL={liberado:15,aguardando_prod:30,aguardando_material:60,finalizado:15,pronto_subir:20,em_transporte:20,divergencia:30,bloqueado:30,em_producao:180};
+const STALL={pronto_subir:20,em_transporte:20,divergencia:30,bloqueado:30};
 
 /* ---------- estado ---------- */
 const COLS={users:null,products:null,clients:null,orders:null,stock:null,replen:null,matreq:['at',200],moves:['at',600],losses:['at',300],confs:['at',100],mural:['at',100],log:['at',500]};
@@ -176,9 +178,10 @@ function validate(F){
   const e=[]; const B=(k,t)=>e.push({k,t,block:true}), W=(k,t)=>e.push({k,t,block:false});
   if(!F.items.length) B('items','Adicione ao menos um produto');
   F.items.forEach((it,i)=>{
-    if(!(Number(it.qty)>0)) B('qty'+i,'Quantidade inválida em "'+it.name+'"');
+    if(!String(it.name||'').trim()) B('iname'+i,'Informe o nome do item');
+    if(!(Number(it.qty)>0)) B('qty'+i,'Quantidade inválida em "'+(it.name||'item')+'"');
     const p=S.products[it.productId];
-    if(((p&&p.custom)||it.isCustom)&&!String(it.desc||'').trim()) B('desc'+i,'Descreva o item personalizado: '+it.name);
+    if(((p&&p.custom)||it.isCustom)&&!String(it.desc||'').trim()) B('desc'+i,'Descreva o item'+(String(it.name||'').trim()?': '+it.name:''));
   });
   if(!F.name.trim()) B('name','Informe o nome do cliente');
   if(digits(F.phone).length<8) B('phone','Informe o telefone com DDD');
@@ -252,7 +255,6 @@ function pendencies(){
     if(!isActive(o)) return;
     if(isLate(o)) add(3,`${on} atrasado: prazo ${fDS(o.date)} ${whenLabel(o,'')} · ${stLabel(o)}`,ALL,ref);
     else if(isSoon(o)) add(2,`${on} vence em ${dur(deadline(o)-now())} · ${stLabel(o)}`,ALL,ref);
-    if(o.status==='liberado') add(2,`${on} liberado e sem responsável: ${itemsText(o)}`,['producao'],ref);
     if(o.status==='divergencia') add(3,`${on} em correção: ${o.div?.label||''}. ${o.div?.note||''}`,['producao','atendimento'],ref);
     if(o.status==='bloqueado') add(3,`${on} bloqueado: ${o.block?.reason||''}`,o.block?.negAuth?['atendimento']:['producao','atendimento'],{...ref,neg:!!o.block?.negAuth});
     if(o.status==='entrega_problema') add(3,`${on} com problema na entrega: ${o.delivery?.problem||''}`,['atendimento'],ref);

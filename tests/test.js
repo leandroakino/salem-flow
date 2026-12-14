@@ -86,25 +86,16 @@ const mock = `
     if (!o || o.status !== 'liberado') throw new Error('pedido: ' + JSON.stringify(o && o.status));
     if (!s['clients/c92999991111']) throw new Error('cliente não criado');
   });
-  await step('produção inicia e vai direto para pronto para subir', async () => {
+  await step('v1.19: produção não tem botões de aceitar/finalizar', async () => {
     await login('Produção'); await page.waitForSelector('text=Fila de produção');
-    await btn('Iniciar produção').click();
-    if(await page.locator('#dlg .sheet').count()) throw new Error('a ficha não pode abrir ao iniciar a produção');
-    await page.waitForFunction(() => document.body.innerText.includes('Em produção'));
-    await btn('Pronto para subir').click(); if(await page.locator('#cm-ok').count()) throw new Error('não deve pedir conferência da montagem');
-    await page.waitForFunction(() => window.__store['orders/o0001'].status === 'pronto_subir');
-
-
-    await page.waitForFunction(() => window.__store['orders/o0001'].status === 'pronto_subir');
-    const s = await store();
-    if (!s['orders/o0001'].stockDone) throw new Error('stockDone');
-    if (!s['orders/o0001'].times.finalizadoAt || !s['orders/o0001'].times.prontoAt) throw new Error('tempos');
+    for (const n of ['Iniciar produção','Pronto para subir','Recebi da produção']) if (await page.getByRole('button', { name: n }).count()) throw new Error('produção não deve ver o botão: ' + n);
+    if ((await store())['orders/o0001'].status !== 'liberado') throw new Error('o pedido deve continuar liberado');
   });
   await step('pronto, transporte (sem "concluir transporte")', async () => {
     if (await page.getByRole('button', { name: 'Iniciar transporte' }).count()) throw new Error('produção não deve precisar iniciar transporte');
     if (await page.getByRole('button', { name: 'Concluir transporte' }).count()) throw new Error('ainda existe concluir transporte');
     await login('Atendimento 1'); await page.locator('.tab', { hasText: 'Receber' }).click();
-    if (!(await page.getByRole('button', { name: 'Confirmar recebimento' }).count())) throw new Error('atendimento deve receber com 1 clique, sem iniciar transporte');
+    if (!(await page.getByRole('button', { name: 'Recebi da produção' }).count())) throw new Error('atendimento deve receber com 1 clique, direto de liberado');
     await login('Produção'); await page.locator('.tab', { hasText: 'Produção' }).click();
   });
   await step('divergência no recebimento bloqueia conclusão', async () => {
@@ -126,7 +117,7 @@ const mock = `
   });
   await step('recebimento ok e retirada', async () => {
     await login('Atendimento 1'); await page.locator('.tab', { hasText: 'Receber' }).click();
-    await btn('Confirmar recebimento').first().click();
+    await btn('Recebi da produção').first().click();
     await page.waitForFunction(() => window.__store['orders/o0001'].status === 'recebido');
     if (await page.locator('#dlg .sheet').count()) throw new Error('o recebimento não deve abrir janela');
     await page.locator('.tab', { hasText: 'Entregas' }).click();
@@ -135,7 +126,7 @@ const mock = `
     if (await page.locator('#askf').count()) throw new Error('retirada confirmada não deve abrir janela');
     if ((await store())['orders/o0001'].delivery.who !== 'Maria Teste') throw new Error('quem retirou deveria ser o nome do pedido: ' + (await store())['orders/o0001'].delivery.who);
     const s = await store(); const o = s['orders/o0001'];
-    if (o.history.length < 8) throw new Error('histórico curto ' + o.history.length);
+    if (o.history.length < 6) throw new Error('histórico curto ' + o.history.length);
     const baixas = Object.values(s).filter(d => d.type === 'baixa_pedido');
     if (baixas.length !== 0) throw new Error('baixas=' + baixas.length);
   });
@@ -149,10 +140,10 @@ const mock = `
     await page.waitForFunction(() => !document.querySelector('#f-release').disabled);
     await page.locator('#f-release').click(); await closeFicha();
     await page.waitForFunction(() => window.__store['orders/o0002']);
-    await login('Produção'); await page.locator('.tab', { hasText: 'Produção' }).click(); await btn('Iniciar produção').click();
-    await page.waitForFunction(() => window.__store['orders/o0002'].status === 'em_producao');
-    await btn('Pronto para subir').click();
-    await page.waitForFunction(() => window.__store['orders/o0002'].status === 'pronto_subir');
+    await login('Atendimento 1'); await page.locator('.tab', { hasText: 'Receber' }).click();
+    await page.locator('.ocard', { hasText: '#0002' }).getByRole('button', { name: 'Recebi da produção' }).click();
+    await page.waitForFunction(() => window.__store['orders/o0002'].status === 'recebido');
+    if (!(await store())['orders/o0002'].stockDone) throw new Error('baixa de estoque deve acontecer ao receber');
     const s = await store(); if (s['stock/s-rosa'].qty.producao !== -4) throw new Error('rosa=' + s['stock/s-rosa'].qty.producao);
     if (!s['orders/o0002'].history.some(h => h.act === 'Estoque ficou negativo')) throw new Error('sem aviso de estoque negativo');
   });
@@ -163,7 +154,7 @@ const mock = `
     await page.locator('.tab', { hasText: 'Estoque' }).click(); await page.waitForSelector('text=Rosa vermelha');
     await page.locator('.tab', { hasText: 'Expositor' }).click(); await page.waitForSelector('text=Conferência do expositor');
     await page.locator('.tab', { hasText: 'Cadastros' }).click(); await page.waitForSelector('text=Ficha técnica');
-    await page.evaluate(() => { window.__store['orders/o0002'].photos = [{ id: 'abc' }]; window.__notify(); });
+    await page.evaluate(() => { window.__store['orders/o0002'].status = 'pronto_subir'; window.__store['orders/o0002'].photos = [{ id: 'abc' }]; window.__notify(); });
     await page.locator('.tab', { hasText: 'Painel TV' }).click(); await page.waitForSelector('#tv-here');
     if (!(await page.locator('a[href$="#tv"]').count())) throw new Error('sem link do painel');
     await page.locator('#tv-here').click(); await page.waitForSelector('.tv');
@@ -178,7 +169,7 @@ const mock = `
     if (!(await page.locator('#plist .col header', { hasText: 'Finalizados' }).count())) throw new Error('sem seção Finalizados');
     await page.locator('.ocard', { hasText: '#0002' }).first().click();
     await page.waitForSelector('.drawer');
-    await page.waitForFunction(() => document.querySelector('.drawer') && document.querySelector('.drawer').innerText.includes('Confirmar recebimento'));
+    await page.waitForFunction(() => document.querySelector('.drawer') && document.querySelector('.drawer').innerText.includes('Recebi da produção'));
   });
   await step('aba Materiais: avisar, providenciar, receber', async () => {
     await page.keyboard.press('Escape');
@@ -209,7 +200,7 @@ const mock = `
   await step('item avulso: Não passa pela produção', async () => {
     await btn('+ Novo pedido').click(); await page.waitForSelector('#fo-phone');
     await page.fill('#fo-phone', '92 96666-4444'); await page.fill('#fo-name', 'Beto');
-    await btn('+ Item avulso').click(); await page.locator('textarea[data-f=desc]').fill('Ferrero Rocher 16 un');
+    await btn('+ Item avulso').click(); await page.locator('input[data-f=name][data-i]').last().fill('Ferrero Rocher'); await page.locator('textarea[data-f=desc]').fill('Ferrero Rocher 16 un');
     await page.fill('input[data-f=time]', '21:00'); await page.locator('input[data-f=type][value=retirada]').check(); await page.locator('input[data-f=payStatus][value=pendente]').check(); await page.locator('input[data-f=card][value=sem]').check();
     await page.waitForFunction(() => !document.querySelector('#f-release').disabled);
     await page.locator('#f-release').click(); await closeFicha();
@@ -219,11 +210,31 @@ const mock = `
     await btn('Enviar para retirada/entrega').click();
     await page.waitForFunction(() => Object.values(window.__store).some(d => d.client && d.client.name === 'Beto' && d.status === 'recebido' && d.skipProd));
   });
+  await step('v1.19: item avulso sugere itens anteriores e preenche o preço', async () => {
+    await page.keyboard.press('Escape');
+    await btn('+ Novo pedido').click(); await page.waitForSelector('#fo-phone');
+    await btn('+ Item avulso').click();
+    const opts = await page.locator('#fo-items option').evaluateAll(a => a.map(o => o.value));
+    if (!opts.includes('Ferrero Rocher')) throw new Error('sugestões: ' + opts.join(','));
+    await page.locator('input[data-f=name][data-i]').last().fill('Ferrero Rocher');
+    await page.waitForFunction(() => document.querySelector('input[data-f=price]') && Number(document.querySelector('input[data-f=price]').value) >= 0 && document.querySelector('textarea[data-f=desc]').value.includes('Ferrero'));
+    await page.keyboard.press('Escape');
+  });
+  await step('v1.19: sem produtos cadastrados, o formulário já abre com o item', async () => {
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { window.__bak = {}; Object.keys(window.__store).filter(k => k.startsWith('products/')).forEach(k => { window.__bak[k] = window.__store[k].active; window.__store[k].active = false; }); window.__notify(); });
+    await btn('+ Novo pedido').click(); await page.waitForSelector('#fo-phone');
+    if (!(await page.locator('input[data-f=name][data-i="0"]').count())) throw new Error('o item não abriu sozinho');
+    if (await page.locator('text=Nenhum produto cadastrado').count()) throw new Error('mensagem antiga ainda aparece');
+    if (!(await btn('+ Outro item').count())) throw new Error('botão "+ Outro item" ausente');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { Object.keys(window.__bak).forEach(k => { window.__store[k].active = window.__bak[k]; }); window.__notify(); });
+  });
   await step('checkbox no formulário: não passa pela produção', async () => {
     await page.keyboard.press('Escape');
     await btn('+ Novo pedido').click(); await page.waitForSelector('#fo-phone');
     await page.fill('#fo-phone', '92 96666-5555'); await page.fill('#fo-name', 'Carla');
-    await btn('+ Item avulso').click(); await page.locator('textarea[data-f=desc]').fill('Caixa de bombons');
+    await btn('+ Item avulso').click(); await page.locator('input[data-f=name][data-i]').last().fill('Caixa de bombons'); await page.locator('textarea[data-f=desc]').fill('Caixa de bombons');
     await page.fill('input[data-f=time]', '20:00'); await page.locator('input[data-f=type][value=retirada]').check(); await page.locator('input[data-f=payStatus][value=pendente]').check(); await page.locator('input[data-f=card][value=sem]').check();
     await page.locator('input[data-f=noProd]').check();
     await page.waitForFunction(() => !document.querySelector('#f-release').disabled);
@@ -303,7 +314,7 @@ const mock = `
     await page.fill('#fo-phone', '92 97777-1212'); await page.fill('#fo-name', 'Dona Zuleide');
     await page.locator('input[data-f=type][value=entrega]').check(); await page.locator('textarea[data-f=address]').fill('Rua das Acácias 77, quadra 5, Adrianópolis');
     await page.fill('input[data-f=recipient]', 'Maria Helena'); await page.fill('input[data-f=recipientPhone]', '92 95555-3030');
-    await btn('+ Item avulso').click(); await page.locator('textarea[data-f=desc]').fill('Buquê de rosas');
+    await btn('+ Item avulso').click(); await page.locator('input[data-f=name][data-i]').last().fill('Buquê de rosas'); await page.locator('textarea[data-f=desc]').fill('Buquê de rosas');
     await page.fill('input[data-f=time]', '15:00'); await page.locator('input[data-f=payStatus][value=pendente]').check(); await page.locator('input[data-f=card][value=com]').check();
     await page.waitForFunction(() => !document.querySelector('#f-release').disabled);
     await page.locator('#f-release').click(); await page.waitForSelector('#slip');

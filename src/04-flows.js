@@ -83,9 +83,15 @@ function fichaText(o){
 
 /* ---------- formulário de pedido ---------- */
 let FM=null;
+/* v1.19: sugestões de itens a partir dos pedidos anteriores (sem precisar cadastrar produto) */
+function itemSuggest(){
+  const m={};
+  arr('orders').forEach(o=>{ if(o.status==='cancelado') return; (o.items||[]).forEach(i=>{ const n=String(i.name||'').trim(); if(!n||/^item avulso$/i.test(n)) return; const k=n.toLowerCase(), e=m[k]||(m[k]={name:n,count:0,at:0,price:0,desc:''}); e.count++; const t=o.createdAt||0; if(t>=e.at){ e.at=t; e.name=n; e.price=Number(i.price)||0; e.desc=i.desc||''; } }); });
+  return Object.values(m).sort((a,b)=>b.count-a.count||b.at-a.at).slice(0,300);
+}
 function itemRowHTML(it,i){
   const p=S.products[it.productId], cust=(p&&p.custom)||it.isCustom;
-  return `<div class="itemrow"><label class="fld"><span>${esc(it.name)}${cust?' · personalizado':''}</span>${it.productId?'':`<input class="inp" data-f="name" data-i="${i}" value="${esc(it.name)}" aria-label="Nome do item">`}</label>
+  return `<div class="itemrow"><label class="fld"><span>${esc(it.name||'Item')}${cust?' · personalizado':''}</span>${it.productId?'':`<input class="inp" data-f="name" data-i="${i}" list="fo-items" autocomplete="off" placeholder="Nome do item (ex.: Buquê 6 rosas)" value="${esc(it.name)}" aria-label="Nome do item">`}</label>
     <label class="fld"><span>Qtd</span><input class="inp" type="number" min="1" step="1" data-f="qty" data-i="${i}" value="${esc(it.qty)}"></label>
     <label class="fld"><span>Preço (R$)</span><input class="inp" type="number" min="0" step="0.01" data-f="price" data-i="${i}" value="${esc(it.price)}"></label>
     <button type="button" class="btn sm ghost" data-act="f-del" data-i="${i}">Remover</button>
@@ -131,9 +137,9 @@ function formHTML(){
       ${recBlock}
       ${oDN?`<label class="fld"><span>${ent?'Observação da entrega (o entregador vê)':'Observação da retirada'}</span><textarea class="txt" style="min-height:56px" data-f="deliveryNote" placeholder="Ex.: se não tiver ninguém, pode deixar na loja ao lado">${esc(F.deliveryNote)}</textarea></label>`:''}
       <div class="chips">${addRow}${cchip('urgent','Urgente')}${cchip('noProd','Não passa pela produção')}</div></section>
-    <section class="stack"><h3>Produtos</h3><div class="pillbtns">${prods.map(p=>`<button type="button" class="btn sm" data-act="f-add" data-pid="${p.id}">+ ${esc(p.name)}</button>`).join('')}<button type="button" class="btn sm ghost" data-act="f-addfree">+ Item avulso</button></div>
-      ${prods.length?'':'<span class="muted small">Nenhum produto cadastrado. Use "Item avulso" ou peça ao administrador para cadastrar produtos.</span>'}
-      ${F.items.map(itemRowHTML).join('')||'<div class="empty">Toque em um produto acima para adicionar.</div>'}</section>
+    <section class="stack"><h3>Produtos</h3><div class="pillbtns">${prods.map(p=>`<button type="button" class="btn sm" data-act="f-add" data-pid="${p.id}">+ ${esc(p.name)}</button>`).join('')}<button type="button" class="btn sm ghost" data-act="f-addfree">${prods.length?'+ Item avulso':'+ Outro item'}</button></div>
+      <datalist id="fo-items">${itemSuggest().map(s=>`<option value="${esc(s.name)}" label="${esc(money(s.price))}"></option>`).join('')}</datalist>
+      ${F.items.map(itemRowHTML).join('')||(prods.length?'<div class="empty">Toque em um produto acima para adicionar.</div>':'')}</section>
     ${(oBN||oNT||oPH||obsAdd)?`<section class="stack">
       ${oBN?`<label class="fld"><span>Observações de montagem (a produção vê)</span><textarea class="txt" data-f="buildNotes">${esc(F.buildNotes)}</textarea></label>`:''}
       ${oNT?`<label class="fld"><span>Observações internas (só atendimento)</span><textarea class="txt" data-f="notes">${esc(F.notes)}</textarea></label>`:''}
@@ -158,7 +164,7 @@ function liveForm(){
   $('#f-tot').textContent=money(fToOrder(FM).total); const t2=$('#f-tot2'); if(t2) t2.textContent=$('#f-tot').textContent; $('#f-checks').innerHTML=checksHTML(E);
   const b=$('#f-release'); if(b){ b.disabled=blk>0; b.textContent=blk?`Faltam ${blk} item(ns)`:(draft?(FM.noProd?'Salvar e enviar sem produção':'Salvar e liberar para produção'):'Salvar alterações'); }
 }
-function openForm(F){ FM=F; renderForm(); setTimeout(()=>{ const e=$('#fo-phone'); if(e&&!FM.phone) e.focus(); },50); }
+function openForm(F){ FM=F; if(!FM.id&&!FM.items.length&&!arr('products').some(p=>p.active!==false)) FM.items.push({productId:'',name:'',category:'Outros',qty:1,price:0,desc:'',isCustom:true}); renderForm(); setTimeout(()=>{ const e=$('#fo-phone'); if(e&&!FM.phone) e.focus(); },50); }
 function setField(t){
   const f=t.dataset.f; let v=t.type==='checkbox'?t.checked:t.value;
   if(t.dataset.i!==undefined) FM.items[+t.dataset.i][f]=v; else FM[f]=v;
@@ -167,7 +173,8 @@ LY('form').addEventListener('input',e=>{
   const t=e.target; if(!t.dataset||!t.dataset.f) return; if(t.type==='radio'&&!t.checked) return;
   setField(t);
   if(t.dataset.f==='phone'){ const c=S.clients['c'+digits(t.value)]; if(c&&!FM.name){ FM.name=c.name; $('#fo-name').value=c.name; } }
-  if(t.dataset.f==='name'){ const c=arr('clients').find(c=>c.name.toLowerCase()===t.value.trim().toLowerCase()); if(c&&!FM.phone){ FM.phone=c.phone; $('#fo-phone').value=c.phone; } }
+  if(t.dataset.f==='name'&&t.dataset.i!==undefined){ const k=t.value.trim().toLowerCase(), s=k&&itemSuggest().find(x=>x.name.toLowerCase()===k), it=FM.items[+t.dataset.i]; if(s&&it&&!it.productId){ const row=t.closest('.itemrow'); if(!(Number(it.price)>0)){ it.price=s.price; const p=row&&row.querySelector('[data-f=price]'); if(p) p.value=s.price; } if(!String(it.desc||'').trim()&&s.desc){ it.desc=s.desc; const d=row&&row.querySelector('[data-f=desc]'); if(d) d.value=s.desc; } } }
+  if(t.dataset.f==='name'&&t.dataset.i===undefined){ const c=arr('clients').find(c=>c.name.toLowerCase()===t.value.trim().toLowerCase()); if(c&&!FM.phone){ FM.phone=c.phone; $('#fo-phone').value=c.phone; } }
   if(t.dataset.f==='type') FM.recOpen=undefined;
   if(t.dataset.f==='time'&&t.value&&FM.period){ FM.period=''; LY('form').querySelectorAll('[data-act=f-period]').forEach(b=>{ b.classList.remove('on'); b.setAttribute('aria-pressed','false'); }); }
   if(t.dataset.f==='noTime'&&FM.noTime) FM.period='';
@@ -207,8 +214,10 @@ async function divergenceDialog(o){
     await oact(cur,{status:'divergencia',divOpen:true,div:{type:v.type,label:DIVT[v.type],note:v.note,by:me.name,at:now()},divCount:(cur.divCount||0)+1},'Divergência registrada',DIVT[v.type]+'. '+v.note);
     closeLayer('dlg'); toast('Pedido enviado para correção');
 }
+async function ensureProduced(cur){ if(!cur.stockDone) await completeProduction(cur); return S.orders[cur.id]; }
 async function receiveNow(o){
-  const cur=S.orders[o.id]; if(!cur||!['pronto_subir','em_transporte'].includes(cur.status)) throw new Error('Este pedido não está mais aguardando recebimento');
+  let cur=S.orders[o.id]; if(!cur||!RECV_OK.includes(cur.status)) throw new Error('Este pedido não está mais aguardando recebimento');
+  cur=await ensureProduced(cur);
   const tr=cur.transport||{};
   await oact(cur,{status:'recebido',divOpen:false,receivedBy:me.name,cardDone:true,times:{recebidoAt:now()},transport:{startedAt:tr.startedAt||now(),startedBy:tr.startedBy||me.name,endedAt:tr.endedAt||now(),endedBy:tr.endedBy||me.name}},'Recebimento confirmado','Recebido e conferido por '+me.name);
   toast(orderNum(cur)+' recebido no atendimento');
@@ -223,7 +232,8 @@ function receiveDialog(o){
   const upd=()=>{ const s=cardSel(), w=$('#rc-cardwrap'); if(w) w.hidden=s==='sem'; const cardOk=s==='sem'||($('#rc-3').checked&&$('#rc-msg').value.trim()!==''); $('#rc-ok').disabled=!($('#rc-1').checked&&cardOk); };
   $('.sheet').addEventListener('change',upd); $('.sheet').addEventListener('input',upd); upd(); $('#rc-x').onclick=()=>closeLayer('dlg');
   $('#rc-ok').onclick=()=>run(async()=>{
-    const cur=S.orders[o.id]; if(!['pronto_subir','em_transporte'].includes(cur.status)) throw new Error('Este pedido não está mais aguardando recebimento');
+    let cur=S.orders[o.id]; if(!RECV_OK.includes(cur.status)) throw new Error('Este pedido não está mais aguardando recebimento');
+    cur=await ensureProduced(cur);
     const tr=cur.transport||{};
     await oact(cur,{status:'recebido',divOpen:false,receivedBy:me.name,card:cardSel(),cardMsg:cardSel()==='com'?$('#rc-msg').value.trim():'',cardDone:true,times:{recebidoAt:now()},transport:{startedAt:tr.startedAt||now(),startedBy:tr.startedBy||me.name,endedAt:tr.endedAt||now(),endedBy:tr.endedBy||me.name}},'Recebimento conferido','Produto e quantidade conferidos por '+me.name);
     closeLayer('dlg'); toast(orderNum(cur)+' recebido no atendimento');
@@ -441,7 +451,7 @@ H['t-start']=d=>oact(ordr(d),{status:'em_transporte',transport:{startedAt:now(),
 H['r-receive']=d=>receiveDialog(ordr(d));
 H['r-now']=d=>receiveNow(ordr(d));
 H['r-div']=d=>divergenceDialog(ordr(d));
-H['r-find']=()=>{ const n=Number(digits($('#rcv-num').value)); const o=arr('orders').find(x=>x.num===n); if(!o){ toast('Pedido '+(n||'')+' não encontrado',true); return; } if(!['pronto_subir','em_transporte'].includes(o.status)){ toast(`${orderNum(o)} está em "${stLabel(o)}" e não aguarda recebimento`,true); return; } return receiveNow(o); };
+H['r-find']=()=>{ const n=Number(digits($('#rcv-num').value)); const o=arr('orders').find(x=>x.num===n); if(!o){ toast('Pedido '+(n||'')+' não encontrado',true); return; } if(!RECV_OK.includes(o.status)){ toast(`${orderNum(o)} está em "${stLabel(o)}" e não aguarda recebimento`,true); return; } return receiveNow(o); };
 H['p-fix']=d=>{ const o=ordr(d); return oact(o,{status:'pronto_subir',divOpen:false,transport:null},'Correção concluída','Pedido reenviado ao atendimento'); };
 function guardCard(o){ if(o.card!=='sem'&&!o.cardDone) throw new Error(isDrv()?'O cartão deste pedido ainda não foi feito. Avise o atendimento.':'O cartão deste pedido ainda não foi feito. Use "Cartão pronto" no pedido.'); }
 function guardConclude(o){ if(o.divOpen) throw new Error('Conclusão bloqueada: há uma divergência em aberto'); }
@@ -466,7 +476,7 @@ H['f-rec']=d=>{ const on=d.v==='1'; FM.recOpen=on; if(!on){ FM.recipient=''; FM.
 H['f-period']=d=>{ FM.period=(FM.period===d.v)?'':d.v; if(FM.period){ FM.time=''; FM.noTime=false; } renderForm(); };
 H['f-date']=d=>{ if(d.v==='hoje'){ FM.date=todayKey(); FM.dateOther=false; } else if(d.v==='amanha'){ FM.date=dayKey(now()+864e5); FM.dateOther=false; } else { FM.dateOther=true; } renderForm(); };
 H['f-add']=d=>{ const p=S.products[d.pid]; const ex=!p.custom&&FM.items.find(i=>i.productId===p.id); if(ex) ex.qty=(Number(ex.qty)||0)+1; else FM.items.push({productId:p.id,name:p.name,category:p.category,qty:1,price:p.price,desc:'',isCustom:!!p.custom}); renderForm(); };
-H['f-addfree']=()=>{ FM.items.push({productId:'',name:'Item avulso',category:'Outros',qty:1,price:0,desc:'',isCustom:true}); renderForm(); };
+H['f-addfree']=()=>{ FM.items.push({productId:'',name:'',category:'Outros',qty:1,price:0,desc:'',isCustom:true}); renderForm(); setTimeout(()=>{ const e=[...LY('form').querySelectorAll('[data-f=name][data-i]')].pop(), a=document.activeElement; if(e&&(!a||/^(BODY|BUTTON)$/.test(a.tagName))) e.focus(); },30); };
 H['f-del']=d=>{ FM.items.splice(Number(d.i),1); renderForm(); };
 H['f-photo-del']=d=>{ FM.photos.splice(Number(d.i),1); renderForm(); };
 const sigO=o=>JSON.stringify([o.items,o.date,o.time,o.period||'',o.buildNotes,o.address,o.recipient||'',o.recipientPhone||'',o.deliveryNote||'',o.card,o.cardMsg,o.client,o.type,o.urgent,o.notes]);
