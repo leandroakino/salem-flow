@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.19.1 (commit a definir)
+## v1.19.1 (commit b72ad2b)
 - Menos consumo do limite diário do Cloudflare (aviso de 75%): os pedidos continuam conferidos a cada 20 s, igual a antes, e o tempo real não mudou. As demais tabelas (clientes, produtos, usuários, estoque, log etc.), que já avisam sozinhas pelo tempo real, passam a ter a conferência de segurança a cada 5 min e só com a tela visível. Estimativa: de ~75-100 mil para ~15-20 mil requisições por dia.
 
 ## v1.19 (commit d092802)
