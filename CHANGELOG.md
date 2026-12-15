@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.21 (commit HASH_PENDENTE)
+## v1.21 (commit 0b0c9bc)
 - Muito menos consumo do Supabase (limite de 5 GB/mês do plano grátis): a conferência de segurança de 20 s agora só pergunta "mudou alguma coisa?" (resposta de poucos bytes) e baixa só os registros alterados. A tabela inteira só é baixada quando algo foi apagado ou a cada 30 min, por garantia. A atualização imediata (tempo real) não mudou.
 - Estimativa: de ~110 MB/dia para ~14 MB/dia com as duas telas abertas.
 - Histórico por entregador: na tela "Entregadores" (admin e atendimento), clicar no nome abre as entregas dele (pedido, cliente, endereço, saída, entrega, tempo, situação), com filtro de período (hoje, 7 dias, 30 dias, tudo).
