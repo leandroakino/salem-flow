@@ -240,7 +240,7 @@ body.is-tv #view{max-width:none;padding-left:0;padding-right:0}
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.20';
+const APP_VERSION='1.21';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -789,15 +789,38 @@ function viewMinhas(){
 
 const drivers=(all)=>arr('users').filter(u=>u.role==='entregador'&&(all||u.active!==false)).sort((a,b)=>a.name.localeCompare(b.name));
 const driverBusy=u=>arr('orders').filter(o=>(o.status==='saiu_entrega'||o.status==='entrega_problema')&&o.delivery&&o.delivery.driver===u.name);
+/* v1.21: histórico de entregas por entregador (clicar no nome) */
+let DH=null, DHP='30';
+const DH_PER=[['hoje','Hoje'],['7','Últimos 7 dias'],['30','Últimos 30 dias'],['tudo','Tudo']];
+const driverDeliveries=u=>arr('orders').filter(o=>o.delivery&&o.delivery.driver===u.name&&((o.status==='concluido'&&o.outcome==='entrega')||o.status==='saiu_entrega'||o.status==='entrega_problema'));
+const dhWhen=o=>(o.delivery&&(o.delivery.doneAt||o.delivery.outAt))||(o.times&&o.times.concluidoAt)||0;
+function driverHistList(u){
+  const tk=todayKey(), lim=DHP==='tudo'?0:DHP==='hoje'?0:now()-Number(DHP)*864e5;
+  const L=driverDeliveries(u).filter(o=>{ const w=dhWhen(o); return DHP==='tudo'?true:DHP==='hoje'?dayKey(w)===tk:w>=lim; }).sort((a,b)=>dhWhen(b)-dhWhen(a));
+  const done=L.filter(o=>o.status==='concluido'), mins=done.map(o=>o.delivery&&o.delivery.outAt&&o.delivery.doneAt?Math.round((o.delivery.doneAt-o.delivery.outAt)/60000):null).filter(m=>m!=null&&m>=0);
+  const avg=mins.length?Math.round(mins.reduce((a,b)=>a+b,0)/mins.length):null;
+  const chip=o=>o.status==='concluido'?'<span class="chip c-green">Entregue</span>':o.status==='saiu_entrega'?'<span class="chip c-sky">Em rota</span>':'<span class="chip c-red">Problema</span>';
+  const rows=L.map(o=>{ const d=o.delivery||{}, t=d.outAt&&d.doneAt&&d.doneAt>=d.outAt?Math.round((d.doneAt-d.outAt)/60000)+' min':'—';
+    return `<tr><td><button class="btn sm ghost" data-act="o-open" data-id="${o.id}"><b>${orderNum(o)}</b></button></td><td>${esc((o.client&&o.client.name)||'—')}</td><td style="min-width:200px">${esc(o.address||'—')}</td><td>${fDT(d.outAt)}</td><td>${fDT(d.doneAt)}</td><td class="n">${t}</td><td>${chip(o)}</td></tr>`; }).join('');
+  return `<p class="muted small" style="margin:8px 0">${L.length} ${L.length===1?'entrega':'entregas'} no período${avg!=null?` · tempo médio da saída até a entrega: ${avg} min`:''}</p>
+  ${L.length?`<div class="tablewrap"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Endereço</th><th>Saiu</th><th>Entregou</th><th class="n">Tempo</th><th>Situação</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhuma entrega deste entregador no período.</div>'}`;
+}
+function viewDriverHist(u){
+  return `<div class="row between" style="flex-wrap:wrap;gap:8px"><div class="row" style="gap:10px"><button class="btn sm" data-act="dh-back">← Voltar</button><h2>Entregas de ${esc(u.name)}</h2></div>
+  <label class="row" style="gap:6px"><span class="muted small">Período</span><select id="dh-per" class="inp" aria-label="Período">${DH_PER.map(([v,t])=>`<option value="${v}" ${v===DHP?'selected':''}>${t}</option>`).join('')}</select></label></div>
+  <div id="dh-list">${driverHistList(u)}</div>`;
+}
 function viewEntregadores(){
+  if(DH&&S.users[DH]) return viewDriverHist(S.users[DH]);
+  DH=null;
   const D=drivers(true), tk=todayKey(), O=arr('orders');
   const rows=D.map(u=>{
     const busy=driverBusy(u).length, today=O.filter(o=>o.status==='concluido'&&o.outcome==='entrega'&&o.delivery&&o.delivery.driver===u.name&&dayKey((o.times&&o.times.concluidoAt)||0)===tk).length;
     const off=u.active===false;
-    return `<tr><td><b>${esc(u.name)}</b></td><td>${off?'<span class="chip c-gray">Removido</span>':'<span class="chip c-green">Ativo</span>'}</td><td class="n">${busy}</td><td class="n">${today}</td><td><div class="row" style="gap:6px">${off?`<button class="btn sm" data-act="dr-on" data-id="${u.id}">Reativar</button>`:`<button class="btn sm" data-act="dr-edit" data-id="${u.id}">Renomear</button><button class="btn sm ghost" data-act="dr-off" data-id="${u.id}">Remover</button>`}</div></td></tr>`;
+    return `<tr><td><button class="btn sm ghost" data-act="dh-open" data-id="${u.id}" aria-label="Ver entregas de ${esc(u.name)}"><b>${esc(u.name)}</b></button></td><td>${off?'<span class="chip c-gray">Removido</span>':'<span class="chip c-green">Ativo</span>'}</td><td class="n">${busy}</td><td class="n">${today}</td><td><div class="row" style="gap:6px">${off?`<button class="btn sm" data-act="dr-on" data-id="${u.id}">Reativar</button>`:`<button class="btn sm" data-act="dr-edit" data-id="${u.id}">Renomear</button><button class="btn sm ghost" data-act="dr-off" data-id="${u.id}">Remover</button>`}</div></td></tr>`;
   }).join('');
   return `<div class="row between"><h2>Entregadores</h2><button class="btn primary" data-act="dr-new">Novo entregador</button></div>
-  <p class="muted small" style="margin:6px 0 12px">Quem está aqui aparece na lista "Quem vai entregar" e pode entrar no sistema com o próprio nome. Remover não apaga o histórico de entregas.</p>
+  <p class="muted small" style="margin:6px 0 12px">Quem está aqui aparece na lista "Quem vai entregar" e pode entrar no sistema com o próprio nome. Remover não apaga o histórico de entregas. Clique no nome para ver tudo que a pessoa entregou.</p>
   ${D.length?`<div class="tablewrap"><table><thead><tr><th>Nome</th><th>Situação</th><th class="n">Em rota</th><th class="n">Entregues hoje</th><th>Ação</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhum entregador cadastrado.</div>'}`;
 }
 
@@ -1348,7 +1371,7 @@ function tvDialog(){
   $('#tv-here').onclick=()=>{ closeLayer('dlg'); closeLayer('drawer'); setView('tv'); };
   $('#tv-copy').onclick=async()=>{ try{ await navigator.clipboard.writeText(TV_URL); toast('Link copiado'); }catch(e){ toast('Não consegui copiar. Use o botão "Abrir o painel em uma nova aba".',true); } };
 }
-H.nav=d=>{ if(d.v==='tv'){ tvDialog(); return; } closeLayer('drawer'); setView(d.v); };
+H.nav=d=>{ if(d.v==='tv'){ tvDialog(); return; } DH=null; closeLayer('drawer'); setView(d.v); };
 H.logout=()=>{ me=null; lsSet('salem.me',''); lsSet('salem.meAt',''); ['drawer','form','dlg'].forEach(closeLayer); render(); };
 const pwFail={};
 let pwAsk=false;
@@ -1486,6 +1509,8 @@ const dupName=(n,id)=>arr('users').some(u=>u.id!==id&&u.name.trim().toLowerCase(
 H['dr-new']=async()=>{ const v=await ask({title:'Novo entregador',ok:'Cadastrar',fields:[{id:'name',label:'Nome do entregador',type:'text',required:true}]}); if(!v) return; const n=v.name.trim(); if(!n) return; if(dupName(n)) throw new Error('Já existe um usuário com este nome'); await put('users','u'+uid(),{name:n,role:'entregador',active:true}); await logEv('Entregador cadastrado',n); toast(n+' cadastrado'); };
 H['dr-edit']=async d=>{ const u=S.users[d.id]; if(driverBusy(u).length) throw new Error('Este entregador tem entrega em andamento. Renomeie depois que ele terminar.'); const v=await ask({title:'Renomear entregador',ok:'Salvar',fields:[{id:'name',label:'Nome',type:'text',required:true,value:u.name}]}); if(!v) return; const n=v.name.trim(); if(!n||n===u.name) return; if(dupName(n,u.id)) throw new Error('Já existe um usuário com este nome'); await patch('users',u.id,{name:n}); await logEv('Entregador renomeado',u.name+' → '+n); };
 H['dr-off']=async d=>{ const u=S.users[d.id]; if(driverBusy(u).length) throw new Error('Este entregador tem entrega em andamento. Remova depois que ele terminar.'); if(!(await confirmDlg('Remover '+u.name+'?','Ele deixa de aparecer na lista e não consegue mais entrar. O histórico das entregas dele continua guardado. Dá para reativar depois.','Remover',true))) return; await patch('users',u.id,{active:false}); await logEv('Entregador removido',u.name); };
+H['dh-open']=d=>{ DH=d.id; DHP='30'; render(true); };
+H['dh-back']=()=>{ DH=null; render(true); };
 H['dr-on']=async d=>{ const u=S.users[d.id]; await patch('users',u.id,{active:true}); await logEv('Entregador reativado',u.name); };
 H['d-out']=async d=>{ const o=ordr(d); guardCard(o); if(isDrv()){ await oact(o,{status:'saiu_entrega',delivery:{driver:me.name,outAt:now(),problem:null}},'Saiu para entrega',me.name); toast(orderNum(o)+' com você'); return; } const D=drivers(); const v=await ask({title:`Saída para entrega ${orderNum(o)}`,ok:'Saiu para entrega',note:D.length?'':'Nenhum entregador cadastrado. Cadastre na aba Entregadores para ele ver a entrega no celular.',fields:[D.length?{id:'driver',label:'Quem vai entregar',type:'select',options:D.map(u=>({v:u.name,l:u.name})),value:D[0].name}:{id:'driver',label:'Quem vai entregar',type:'text',required:true}]}); if(v) await oact(o,{status:'saiu_entrega',delivery:{driver:v.driver,outAt:now(),problem:null}},'Saiu para entrega',v.driver); };
 const deliverDone=(o,who,obs)=>oact(o,{status:'concluido',outcome:'entrega',times:{concluidoAt:now()},delivery:{...(o.delivery||{}),receivedBy:who,doneAt:now(),by:me.name,obs:obs||''}},'Entrega confirmada','Recebido por '+who);
@@ -1566,6 +1591,7 @@ $('#view').addEventListener('change',e=>{
   const id=e.target.id, v=e.target.value;
   if(id==='pf-status') PF.status=v; else if(id==='pf-channel') PF.channel=v; else if(id==='pf-slot') PF.slot=v;
   else if(id==='pf-when'){ PF.when=v; render(true); return; }
+  else if(id==='dh-per'){ DHP=v; const u=S.users[DH]; if(u) $('#dh-list').innerHTML=driverHistList(u); return; }
   else if(id==='sf-cat'){ SF.cat=v; $('#stbl').innerHTML=stockTable(); return; }
   else if(id==='exp-all'){ SF.expAll=e.target.checked; render(true); return; }
   else return;

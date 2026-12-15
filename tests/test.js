@@ -292,6 +292,26 @@ const mock = `
     await page.locator('#dlg').getByRole('button', { name: 'Remover' }).click();
     await page.waitForFunction(() => Object.values(window.__store).some(d => d.name === 'Tiago' && d.active === false));
   });
+  await step('histórico de entregas por entregador (atendimento e admin)', async () => {
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { const o = window.__store['orders/o0901']; o.status = 'concluido'; o.outcome = 'entrega'; o.address = 'Rua das Flores 10, Adrianópolis'; const t = Date.now(); o.delivery = { ...(o.delivery || {}), driver: 'Tiago', outAt: t - 40 * 60000, doneAt: t - 10 * 60000 }; o.times = { ...(o.times || {}), concluidoAt: t - 10 * 60000 };
+      window.__store['orders/o0902'] = { ...JSON.parse(JSON.stringify(o)), id: 'o0902', num: 902, key: 'k902', client: { name: 'Dona Antiga', phone: '92 90000-0000' }, address: 'Av Velha 1', delivery: { driver: 'Tiago', outAt: t - 60 * 864e5, doneAt: t - 60 * 864e5 + 1800000 }, times: { concluidoAt: t - 60 * 864e5 + 1800000 } }; window.__notify(); });
+    for (const who of ['Atendimento 1', 'Leandro']) {
+      await login(who); await page.locator('.tab', { hasText: 'Entregadores' }).click();
+      await page.locator('tr', { hasText: 'Tiago' }).getByRole('button', { name: /Tiago/ }).first().click(); await page.waitForSelector('#dh-list');
+      let tx = await page.locator('#dh-list').innerText();
+      if (!tx.includes('#0901') || !tx.includes('Seu Lauro') || !tx.includes('Rua das Flores 10') || !tx.includes('30 min') || !tx.includes('Entregue')) throw new Error(who + ' histórico: ' + tx);
+      if (process.env.SHOT && who === 'Leandro') { await page.locator('#dh-per').selectOption('tudo'); await page.screenshot({ path: process.env.SHOT }); await page.locator('#dh-per').selectOption('30'); }
+      if (tx.includes('Dona Antiga')) throw new Error('30 dias não deveria incluir entrega de 60 dias atrás');
+      await page.locator('#dh-per').selectOption('tudo'); tx = await page.locator('#dh-list').innerText(); if (!tx.includes('Dona Antiga') || !tx.includes('2 entregas')) throw new Error('tudo: ' + tx);
+      await page.locator('#dh-per').selectOption('hoje'); tx = await page.locator('#dh-list').innerText(); if (tx.includes('Dona Antiga') || !tx.includes('1 entrega')) throw new Error('hoje: ' + tx);
+      await page.locator('#dh-list').getByRole('button', { name: '#0901' }).click(); await page.waitForSelector('#drawer:not([hidden])'); await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: '← Voltar' }).click(); await page.waitForSelector('table'); if (await page.locator('#dh-list').count()) throw new Error('voltar não saiu do histórico');
+      await page.locator('tr', { hasText: 'Rui Entregador' }).getByRole('button', { name: /Rui/ }).first().click(); await page.waitForSelector('#dh-list');
+      { const rt = await page.locator('#dh-list').innerText(); if (rt.includes('#0901') || rt.includes('Seu Lauro')) throw new Error('histórico do Rui mostrou entrega do Tiago: ' + rt); }
+      await page.locator('.tab', { hasText: 'Pedidos' }).click(); await page.locator('.tab', { hasText: 'Entregadores' }).click(); if (await page.locator('#dh-list').count()) throw new Error('trocar de aba deve voltar à lista');
+    }
+  });
   await step('ficha do pedido (80 mm): tudo, menos valores', async () => {
     await page.keyboard.press('Escape');
     await page.locator('.tab', { hasText: 'Pedidos' }).click();

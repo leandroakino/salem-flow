@@ -266,15 +266,38 @@ function viewMinhas(){
 
 const drivers=(all)=>arr('users').filter(u=>u.role==='entregador'&&(all||u.active!==false)).sort((a,b)=>a.name.localeCompare(b.name));
 const driverBusy=u=>arr('orders').filter(o=>(o.status==='saiu_entrega'||o.status==='entrega_problema')&&o.delivery&&o.delivery.driver===u.name);
+/* v1.21: histórico de entregas por entregador (clicar no nome) */
+let DH=null, DHP='30';
+const DH_PER=[['hoje','Hoje'],['7','Últimos 7 dias'],['30','Últimos 30 dias'],['tudo','Tudo']];
+const driverDeliveries=u=>arr('orders').filter(o=>o.delivery&&o.delivery.driver===u.name&&((o.status==='concluido'&&o.outcome==='entrega')||o.status==='saiu_entrega'||o.status==='entrega_problema'));
+const dhWhen=o=>(o.delivery&&(o.delivery.doneAt||o.delivery.outAt))||(o.times&&o.times.concluidoAt)||0;
+function driverHistList(u){
+  const tk=todayKey(), lim=DHP==='tudo'?0:DHP==='hoje'?0:now()-Number(DHP)*864e5;
+  const L=driverDeliveries(u).filter(o=>{ const w=dhWhen(o); return DHP==='tudo'?true:DHP==='hoje'?dayKey(w)===tk:w>=lim; }).sort((a,b)=>dhWhen(b)-dhWhen(a));
+  const done=L.filter(o=>o.status==='concluido'), mins=done.map(o=>o.delivery&&o.delivery.outAt&&o.delivery.doneAt?Math.round((o.delivery.doneAt-o.delivery.outAt)/60000):null).filter(m=>m!=null&&m>=0);
+  const avg=mins.length?Math.round(mins.reduce((a,b)=>a+b,0)/mins.length):null;
+  const chip=o=>o.status==='concluido'?'<span class="chip c-green">Entregue</span>':o.status==='saiu_entrega'?'<span class="chip c-sky">Em rota</span>':'<span class="chip c-red">Problema</span>';
+  const rows=L.map(o=>{ const d=o.delivery||{}, t=d.outAt&&d.doneAt&&d.doneAt>=d.outAt?Math.round((d.doneAt-d.outAt)/60000)+' min':'—';
+    return `<tr><td><button class="btn sm ghost" data-act="o-open" data-id="${o.id}"><b>${orderNum(o)}</b></button></td><td>${esc((o.client&&o.client.name)||'—')}</td><td style="min-width:200px">${esc(o.address||'—')}</td><td>${fDT(d.outAt)}</td><td>${fDT(d.doneAt)}</td><td class="n">${t}</td><td>${chip(o)}</td></tr>`; }).join('');
+  return `<p class="muted small" style="margin:8px 0">${L.length} ${L.length===1?'entrega':'entregas'} no período${avg!=null?` · tempo médio da saída até a entrega: ${avg} min`:''}</p>
+  ${L.length?`<div class="tablewrap"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Endereço</th><th>Saiu</th><th>Entregou</th><th class="n">Tempo</th><th>Situação</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhuma entrega deste entregador no período.</div>'}`;
+}
+function viewDriverHist(u){
+  return `<div class="row between" style="flex-wrap:wrap;gap:8px"><div class="row" style="gap:10px"><button class="btn sm" data-act="dh-back">← Voltar</button><h2>Entregas de ${esc(u.name)}</h2></div>
+  <label class="row" style="gap:6px"><span class="muted small">Período</span><select id="dh-per" class="inp" aria-label="Período">${DH_PER.map(([v,t])=>`<option value="${v}" ${v===DHP?'selected':''}>${t}</option>`).join('')}</select></label></div>
+  <div id="dh-list">${driverHistList(u)}</div>`;
+}
 function viewEntregadores(){
+  if(DH&&S.users[DH]) return viewDriverHist(S.users[DH]);
+  DH=null;
   const D=drivers(true), tk=todayKey(), O=arr('orders');
   const rows=D.map(u=>{
     const busy=driverBusy(u).length, today=O.filter(o=>o.status==='concluido'&&o.outcome==='entrega'&&o.delivery&&o.delivery.driver===u.name&&dayKey((o.times&&o.times.concluidoAt)||0)===tk).length;
     const off=u.active===false;
-    return `<tr><td><b>${esc(u.name)}</b></td><td>${off?'<span class="chip c-gray">Removido</span>':'<span class="chip c-green">Ativo</span>'}</td><td class="n">${busy}</td><td class="n">${today}</td><td><div class="row" style="gap:6px">${off?`<button class="btn sm" data-act="dr-on" data-id="${u.id}">Reativar</button>`:`<button class="btn sm" data-act="dr-edit" data-id="${u.id}">Renomear</button><button class="btn sm ghost" data-act="dr-off" data-id="${u.id}">Remover</button>`}</div></td></tr>`;
+    return `<tr><td><button class="btn sm ghost" data-act="dh-open" data-id="${u.id}" aria-label="Ver entregas de ${esc(u.name)}"><b>${esc(u.name)}</b></button></td><td>${off?'<span class="chip c-gray">Removido</span>':'<span class="chip c-green">Ativo</span>'}</td><td class="n">${busy}</td><td class="n">${today}</td><td><div class="row" style="gap:6px">${off?`<button class="btn sm" data-act="dr-on" data-id="${u.id}">Reativar</button>`:`<button class="btn sm" data-act="dr-edit" data-id="${u.id}">Renomear</button><button class="btn sm ghost" data-act="dr-off" data-id="${u.id}">Remover</button>`}</div></td></tr>`;
   }).join('');
   return `<div class="row between"><h2>Entregadores</h2><button class="btn primary" data-act="dr-new">Novo entregador</button></div>
-  <p class="muted small" style="margin:6px 0 12px">Quem está aqui aparece na lista "Quem vai entregar" e pode entrar no sistema com o próprio nome. Remover não apaga o histórico de entregas.</p>
+  <p class="muted small" style="margin:6px 0 12px">Quem está aqui aparece na lista "Quem vai entregar" e pode entrar no sistema com o próprio nome. Remover não apaga o histórico de entregas. Clique no nome para ver tudo que a pessoa entregou.</p>
   ${D.length?`<div class="tablewrap"><table><thead><tr><th>Nome</th><th>Situação</th><th class="n">Em rota</th><th class="n">Entregues hoje</th><th>Ação</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhum entregador cadastrado.</div>'}`;
 }
 

@@ -253,8 +253,11 @@ if(ROUTE==='direct'){ (async()=>{ try{ const c=new AbortController(), to=setTime
 const must=r=>{ if(r.error) throw r.error; return r; };
 const clone=x=>JSON.parse(JSON.stringify(x));
 
-/* v1.20: com o acesso direto ao Supabase, a conferência de segurança volta a ser a cada 20 s em todas as tabelas (como antes da v1.19.1). */
-const POLL_MS=20000;
+/* v1.21: a conferência de segurança ficou LEVE. Em vez de baixar a tabela inteira a cada 20 s, a tela pergunta só "quantos registros e qual foi a última alteração?" (resposta de poucos bytes).
+   Se nada mudou, não baixa nada. Se mudou, baixa só os registros alterados (e a tabela inteira só quando algo foi apagado ou a cada 30 min, por garantia).
+   A atualização imediata continua vindo do canal em tempo real; esta conferência é só a rede de segurança. */
+const POLL_MS=20000;  // conferência leve a cada 20 s em todas as tabelas (como antes)
+const FULL_RESYNC_MS=30*60e3, OVERLAP_MS=120000;
 const live={}; // cache por coleção, para emitir "snapshots" completos
 function row2doc(r){ return {id:r.id,exists:true,data:()=>clone(r.data),metadata:{hasPendingWrites:false,fromCache:false}}; }
 
@@ -263,18 +266,33 @@ function collection(name,ord,lim){
     orderBy:(f,d)=>collection(name,[f,d||'asc'],lim), limit:n=>collection(name,ord,n),
     doc:id=>docRef(name,id),
     onSnapshot(next,err){
-      let rows=new Map(), first=true, closed=false, chan=null;
+      let rows=new Map(), first=true, closed=false, chan=null, stamp=null, lastFull=0, busy=false, again=false;
       const sorted=()=>{ let L=[...rows.values()]; if(ord){ L.sort((a,b)=>((b.at||0)-(a.at||0))); } if(lim) L=L.slice(0,lim); return L; };
       const emit=(changes)=>{ if(closed) return; const L=sorted(); const docs=L.map(row2doc);
         next({docs,size:docs.length,empty:!docs.length,metadata:{hasPendingWrites:false,fromCache:false},docChanges:()=>changes.filter(c=>docs.some(d=>d.id===c.id)||c.type==='removed').map(c=>({type:c.type,doc:c.type==='removed'?{id:c.id,data:()=>({}),metadata:{hasPendingWrites:false}}:docs.find(d=>d.id===c.id)}))}); };
-      const load=async()=>{
+      /* "carimbo" da tabela: total de registros + data da última alteração (1 registro só) */
+      const getStamp=async()=>{ const r=await sb.from(name).select('id,updated_at',{count:'exact'}).order('updated_at',{ascending:false,nullsFirst:false}).limit(1); if(r.error){ if(err) err(r.error); return null; } return {count:r.count,max:r.data&&r.data[0]?r.data[0].updated_at:null}; };
+      const fullLoad=async(s)=>{
         let b=sb.from(name).select('id,data,at'); if(ord) b=b.order('at',{ascending:false,nullsFirst:false}); if(lim) b=b.limit(lim);
         const r=await b; if(r.error){ if(err) err(r.error); return; }
         const next_=new Map(r.data.map(x=>[x.id,x])); const ch=[];
         next_.forEach((v,id)=>{ if(!rows.has(id)) ch.push({type:'added',id}); else if(JSON.stringify(rows.get(id).data)!==JSON.stringify(v.data)) ch.push({type:'modified',id}); });
         rows.forEach((v,id)=>{ if(!next_.has(id)) ch.push({type:'removed',id}); });
-        rows=next_; if(first||ch.length){ emit(ch); } first=false;
+        rows=next_; stamp=s; lastFull=Date.now(); if(first||ch.length){ emit(ch); } first=false;
       };
+      const syncOnce=async()=>{
+        const s=await getStamp(); if(!s) return;
+        const same=stamp&&s.count===stamp.count&&s.max===stamp.max;
+        const due=!stamp||Date.now()-lastFull>FULL_RESYNC_MS;
+        if(same&&!due) return;                                        // nada mudou: não baixa nada
+        if(due||lim||!s.max||!stamp.max||s.count<stamp.count){ await fullLoad(s); return; }   // 1ª vez, garantia a cada 30 min, tabela limitada ou algo apagado
+        const since=new Date(Date.parse(stamp.max)-OVERLAP_MS).toISOString();
+        const r=await sb.from(name).select('id,data,at').gt('updated_at',since); if(r.error){ if(err) err(r.error); return; }
+        const ch=[], merged=new Map(rows); r.data.forEach(v=>{ const old=rows.get(v.id); if(!old) ch.push({type:'added',id:v.id}); else if(JSON.stringify(old.data)!==JSON.stringify(v.data)) ch.push({type:'modified',id:v.id}); merged.set(v.id,v); });
+        if(merged.size!==s.count){ await fullLoad(s); return; }        // contagem não bate: baixa tudo para garantir (rows ainda intacto, então as mudanças saem certas)
+        rows=merged; stamp=s; if(ch.length) emit(ch);
+      };
+      const load=async()=>{ if(busy){ again=true; return; } busy=true; try{ do{ again=false; await syncOnce(); }while(again&&!closed); } catch(e){ if(err) err(e); } finally{ busy=false; } };
       load();
       chan=sb.channel('rt-'+name+'-'+Math.random().toString(36).slice(2)).on('postgres_changes',{event:'*',schema:'public',table:name},p=>{
         if(p.eventType==='DELETE'){ const id=p.old&&p.old.id; if(rows.delete(id)) emit([{type:'removed',id}]); return; }
@@ -316,7 +334,7 @@ window.SALEM_WEB={sb,db,assets,dl,photoURL,url:SUPABASE_URL,key:SUPABASE_KEY,cre
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.20';
+const APP_VERSION='1.21';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -865,15 +883,38 @@ function viewMinhas(){
 
 const drivers=(all)=>arr('users').filter(u=>u.role==='entregador'&&(all||u.active!==false)).sort((a,b)=>a.name.localeCompare(b.name));
 const driverBusy=u=>arr('orders').filter(o=>(o.status==='saiu_entrega'||o.status==='entrega_problema')&&o.delivery&&o.delivery.driver===u.name);
+/* v1.21: histórico de entregas por entregador (clicar no nome) */
+let DH=null, DHP='30';
+const DH_PER=[['hoje','Hoje'],['7','Últimos 7 dias'],['30','Últimos 30 dias'],['tudo','Tudo']];
+const driverDeliveries=u=>arr('orders').filter(o=>o.delivery&&o.delivery.driver===u.name&&((o.status==='concluido'&&o.outcome==='entrega')||o.status==='saiu_entrega'||o.status==='entrega_problema'));
+const dhWhen=o=>(o.delivery&&(o.delivery.doneAt||o.delivery.outAt))||(o.times&&o.times.concluidoAt)||0;
+function driverHistList(u){
+  const tk=todayKey(), lim=DHP==='tudo'?0:DHP==='hoje'?0:now()-Number(DHP)*864e5;
+  const L=driverDeliveries(u).filter(o=>{ const w=dhWhen(o); return DHP==='tudo'?true:DHP==='hoje'?dayKey(w)===tk:w>=lim; }).sort((a,b)=>dhWhen(b)-dhWhen(a));
+  const done=L.filter(o=>o.status==='concluido'), mins=done.map(o=>o.delivery&&o.delivery.outAt&&o.delivery.doneAt?Math.round((o.delivery.doneAt-o.delivery.outAt)/60000):null).filter(m=>m!=null&&m>=0);
+  const avg=mins.length?Math.round(mins.reduce((a,b)=>a+b,0)/mins.length):null;
+  const chip=o=>o.status==='concluido'?'<span class="chip c-green">Entregue</span>':o.status==='saiu_entrega'?'<span class="chip c-sky">Em rota</span>':'<span class="chip c-red">Problema</span>';
+  const rows=L.map(o=>{ const d=o.delivery||{}, t=d.outAt&&d.doneAt&&d.doneAt>=d.outAt?Math.round((d.doneAt-d.outAt)/60000)+' min':'—';
+    return `<tr><td><button class="btn sm ghost" data-act="o-open" data-id="${o.id}"><b>${orderNum(o)}</b></button></td><td>${esc((o.client&&o.client.name)||'—')}</td><td style="min-width:200px">${esc(o.address||'—')}</td><td>${fDT(d.outAt)}</td><td>${fDT(d.doneAt)}</td><td class="n">${t}</td><td>${chip(o)}</td></tr>`; }).join('');
+  return `<p class="muted small" style="margin:8px 0">${L.length} ${L.length===1?'entrega':'entregas'} no período${avg!=null?` · tempo médio da saída até a entrega: ${avg} min`:''}</p>
+  ${L.length?`<div class="tablewrap"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Endereço</th><th>Saiu</th><th>Entregou</th><th class="n">Tempo</th><th>Situação</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhuma entrega deste entregador no período.</div>'}`;
+}
+function viewDriverHist(u){
+  return `<div class="row between" style="flex-wrap:wrap;gap:8px"><div class="row" style="gap:10px"><button class="btn sm" data-act="dh-back">← Voltar</button><h2>Entregas de ${esc(u.name)}</h2></div>
+  <label class="row" style="gap:6px"><span class="muted small">Período</span><select id="dh-per" class="inp" aria-label="Período">${DH_PER.map(([v,t])=>`<option value="${v}" ${v===DHP?'selected':''}>${t}</option>`).join('')}</select></label></div>
+  <div id="dh-list">${driverHistList(u)}</div>`;
+}
 function viewEntregadores(){
+  if(DH&&S.users[DH]) return viewDriverHist(S.users[DH]);
+  DH=null;
   const D=drivers(true), tk=todayKey(), O=arr('orders');
   const rows=D.map(u=>{
     const busy=driverBusy(u).length, today=O.filter(o=>o.status==='concluido'&&o.outcome==='entrega'&&o.delivery&&o.delivery.driver===u.name&&dayKey((o.times&&o.times.concluidoAt)||0)===tk).length;
     const off=u.active===false;
-    return `<tr><td><b>${esc(u.name)}</b></td><td>${off?'<span class="chip c-gray">Removido</span>':'<span class="chip c-green">Ativo</span>'}</td><td class="n">${busy}</td><td class="n">${today}</td><td><div class="row" style="gap:6px">${off?`<button class="btn sm" data-act="dr-on" data-id="${u.id}">Reativar</button>`:`<button class="btn sm" data-act="dr-edit" data-id="${u.id}">Renomear</button><button class="btn sm ghost" data-act="dr-off" data-id="${u.id}">Remover</button>`}</div></td></tr>`;
+    return `<tr><td><button class="btn sm ghost" data-act="dh-open" data-id="${u.id}" aria-label="Ver entregas de ${esc(u.name)}"><b>${esc(u.name)}</b></button></td><td>${off?'<span class="chip c-gray">Removido</span>':'<span class="chip c-green">Ativo</span>'}</td><td class="n">${busy}</td><td class="n">${today}</td><td><div class="row" style="gap:6px">${off?`<button class="btn sm" data-act="dr-on" data-id="${u.id}">Reativar</button>`:`<button class="btn sm" data-act="dr-edit" data-id="${u.id}">Renomear</button><button class="btn sm ghost" data-act="dr-off" data-id="${u.id}">Remover</button>`}</div></td></tr>`;
   }).join('');
   return `<div class="row between"><h2>Entregadores</h2><button class="btn primary" data-act="dr-new">Novo entregador</button></div>
-  <p class="muted small" style="margin:6px 0 12px">Quem está aqui aparece na lista "Quem vai entregar" e pode entrar no sistema com o próprio nome. Remover não apaga o histórico de entregas.</p>
+  <p class="muted small" style="margin:6px 0 12px">Quem está aqui aparece na lista "Quem vai entregar" e pode entrar no sistema com o próprio nome. Remover não apaga o histórico de entregas. Clique no nome para ver tudo que a pessoa entregou.</p>
   ${D.length?`<div class="tablewrap"><table><thead><tr><th>Nome</th><th>Situação</th><th class="n">Em rota</th><th class="n">Entregues hoje</th><th>Ação</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhum entregador cadastrado.</div>'}`;
 }
 
@@ -1424,7 +1465,7 @@ function tvDialog(){
   $('#tv-here').onclick=()=>{ closeLayer('dlg'); closeLayer('drawer'); setView('tv'); };
   $('#tv-copy').onclick=async()=>{ try{ await navigator.clipboard.writeText(TV_URL); toast('Link copiado'); }catch(e){ toast('Não consegui copiar. Use o botão "Abrir o painel em uma nova aba".',true); } };
 }
-H.nav=d=>{ if(d.v==='tv'){ tvDialog(); return; } closeLayer('drawer'); setView(d.v); };
+H.nav=d=>{ if(d.v==='tv'){ tvDialog(); return; } DH=null; closeLayer('drawer'); setView(d.v); };
 H.logout=()=>{ me=null; lsSet('salem.me',''); lsSet('salem.meAt',''); ['drawer','form','dlg'].forEach(closeLayer); render(); };
 const pwFail={};
 let pwAsk=false;
@@ -1562,6 +1603,8 @@ const dupName=(n,id)=>arr('users').some(u=>u.id!==id&&u.name.trim().toLowerCase(
 H['dr-new']=async()=>{ const v=await ask({title:'Novo entregador',ok:'Cadastrar',fields:[{id:'name',label:'Nome do entregador',type:'text',required:true}]}); if(!v) return; const n=v.name.trim(); if(!n) return; if(dupName(n)) throw new Error('Já existe um usuário com este nome'); await put('users','u'+uid(),{name:n,role:'entregador',active:true}); await logEv('Entregador cadastrado',n); toast(n+' cadastrado'); };
 H['dr-edit']=async d=>{ const u=S.users[d.id]; if(driverBusy(u).length) throw new Error('Este entregador tem entrega em andamento. Renomeie depois que ele terminar.'); const v=await ask({title:'Renomear entregador',ok:'Salvar',fields:[{id:'name',label:'Nome',type:'text',required:true,value:u.name}]}); if(!v) return; const n=v.name.trim(); if(!n||n===u.name) return; if(dupName(n,u.id)) throw new Error('Já existe um usuário com este nome'); await patch('users',u.id,{name:n}); await logEv('Entregador renomeado',u.name+' → '+n); };
 H['dr-off']=async d=>{ const u=S.users[d.id]; if(driverBusy(u).length) throw new Error('Este entregador tem entrega em andamento. Remova depois que ele terminar.'); if(!(await confirmDlg('Remover '+u.name+'?','Ele deixa de aparecer na lista e não consegue mais entrar. O histórico das entregas dele continua guardado. Dá para reativar depois.','Remover',true))) return; await patch('users',u.id,{active:false}); await logEv('Entregador removido',u.name); };
+H['dh-open']=d=>{ DH=d.id; DHP='30'; render(true); };
+H['dh-back']=()=>{ DH=null; render(true); };
 H['dr-on']=async d=>{ const u=S.users[d.id]; await patch('users',u.id,{active:true}); await logEv('Entregador reativado',u.name); };
 H['d-out']=async d=>{ const o=ordr(d); guardCard(o); if(isDrv()){ await oact(o,{status:'saiu_entrega',delivery:{driver:me.name,outAt:now(),problem:null}},'Saiu para entrega',me.name); toast(orderNum(o)+' com você'); return; } const D=drivers(); const v=await ask({title:`Saída para entrega ${orderNum(o)}`,ok:'Saiu para entrega',note:D.length?'':'Nenhum entregador cadastrado. Cadastre na aba Entregadores para ele ver a entrega no celular.',fields:[D.length?{id:'driver',label:'Quem vai entregar',type:'select',options:D.map(u=>({v:u.name,l:u.name})),value:D[0].name}:{id:'driver',label:'Quem vai entregar',type:'text',required:true}]}); if(v) await oact(o,{status:'saiu_entrega',delivery:{driver:v.driver,outAt:now(),problem:null}},'Saiu para entrega',v.driver); };
 const deliverDone=(o,who,obs)=>oact(o,{status:'concluido',outcome:'entrega',times:{concluidoAt:now()},delivery:{...(o.delivery||{}),receivedBy:who,doneAt:now(),by:me.name,obs:obs||''}},'Entrega confirmada','Recebido por '+who);
@@ -1642,6 +1685,7 @@ $('#view').addEventListener('change',e=>{
   const id=e.target.id, v=e.target.value;
   if(id==='pf-status') PF.status=v; else if(id==='pf-channel') PF.channel=v; else if(id==='pf-slot') PF.slot=v;
   else if(id==='pf-when'){ PF.when=v; render(true); return; }
+  else if(id==='dh-per'){ DHP=v; const u=S.users[DH]; if(u) $('#dh-list').innerHTML=driverHistList(u); return; }
   else if(id==='sf-cat'){ SF.cat=v; $('#stbl').innerHTML=stockTable(); return; }
   else if(id==='exp-all'){ SF.expAll=e.target.checked; render(true); return; }
   else return;

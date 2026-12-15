@@ -13,8 +13,11 @@ if(ROUTE==='direct'){ (async()=>{ try{ const c=new AbortController(), to=setTime
 const must=r=>{ if(r.error) throw r.error; return r; };
 const clone=x=>JSON.parse(JSON.stringify(x));
 
-/* v1.20: com o acesso direto ao Supabase, a conferência de segurança volta a ser a cada 20 s em todas as tabelas (como antes da v1.19.1). */
-const POLL_MS=20000;
+/* v1.21: a conferência de segurança ficou LEVE. Em vez de baixar a tabela inteira a cada 20 s, a tela pergunta só "quantos registros e qual foi a última alteração?" (resposta de poucos bytes).
+   Se nada mudou, não baixa nada. Se mudou, baixa só os registros alterados (e a tabela inteira só quando algo foi apagado ou a cada 30 min, por garantia).
+   A atualização imediata continua vindo do canal em tempo real; esta conferência é só a rede de segurança. */
+const POLL_MS=20000;  // conferência leve a cada 20 s em todas as tabelas (como antes)
+const FULL_RESYNC_MS=30*60e3, OVERLAP_MS=120000;
 const live={}; // cache por coleção, para emitir "snapshots" completos
 function row2doc(r){ return {id:r.id,exists:true,data:()=>clone(r.data),metadata:{hasPendingWrites:false,fromCache:false}}; }
 
@@ -23,18 +26,33 @@ function collection(name,ord,lim){
     orderBy:(f,d)=>collection(name,[f,d||'asc'],lim), limit:n=>collection(name,ord,n),
     doc:id=>docRef(name,id),
     onSnapshot(next,err){
-      let rows=new Map(), first=true, closed=false, chan=null;
+      let rows=new Map(), first=true, closed=false, chan=null, stamp=null, lastFull=0, busy=false, again=false;
       const sorted=()=>{ let L=[...rows.values()]; if(ord){ L.sort((a,b)=>((b.at||0)-(a.at||0))); } if(lim) L=L.slice(0,lim); return L; };
       const emit=(changes)=>{ if(closed) return; const L=sorted(); const docs=L.map(row2doc);
         next({docs,size:docs.length,empty:!docs.length,metadata:{hasPendingWrites:false,fromCache:false},docChanges:()=>changes.filter(c=>docs.some(d=>d.id===c.id)||c.type==='removed').map(c=>({type:c.type,doc:c.type==='removed'?{id:c.id,data:()=>({}),metadata:{hasPendingWrites:false}}:docs.find(d=>d.id===c.id)}))}); };
-      const load=async()=>{
+      /* "carimbo" da tabela: total de registros + data da última alteração (1 registro só) */
+      const getStamp=async()=>{ const r=await sb.from(name).select('id,updated_at',{count:'exact'}).order('updated_at',{ascending:false,nullsFirst:false}).limit(1); if(r.error){ if(err) err(r.error); return null; } return {count:r.count,max:r.data&&r.data[0]?r.data[0].updated_at:null}; };
+      const fullLoad=async(s)=>{
         let b=sb.from(name).select('id,data,at'); if(ord) b=b.order('at',{ascending:false,nullsFirst:false}); if(lim) b=b.limit(lim);
         const r=await b; if(r.error){ if(err) err(r.error); return; }
         const next_=new Map(r.data.map(x=>[x.id,x])); const ch=[];
         next_.forEach((v,id)=>{ if(!rows.has(id)) ch.push({type:'added',id}); else if(JSON.stringify(rows.get(id).data)!==JSON.stringify(v.data)) ch.push({type:'modified',id}); });
         rows.forEach((v,id)=>{ if(!next_.has(id)) ch.push({type:'removed',id}); });
-        rows=next_; if(first||ch.length){ emit(ch); } first=false;
+        rows=next_; stamp=s; lastFull=Date.now(); if(first||ch.length){ emit(ch); } first=false;
       };
+      const syncOnce=async()=>{
+        const s=await getStamp(); if(!s) return;
+        const same=stamp&&s.count===stamp.count&&s.max===stamp.max;
+        const due=!stamp||Date.now()-lastFull>FULL_RESYNC_MS;
+        if(same&&!due) return;                                        // nada mudou: não baixa nada
+        if(due||lim||!s.max||!stamp.max||s.count<stamp.count){ await fullLoad(s); return; }   // 1ª vez, garantia a cada 30 min, tabela limitada ou algo apagado
+        const since=new Date(Date.parse(stamp.max)-OVERLAP_MS).toISOString();
+        const r=await sb.from(name).select('id,data,at').gt('updated_at',since); if(r.error){ if(err) err(r.error); return; }
+        const ch=[], merged=new Map(rows); r.data.forEach(v=>{ const old=rows.get(v.id); if(!old) ch.push({type:'added',id:v.id}); else if(JSON.stringify(old.data)!==JSON.stringify(v.data)) ch.push({type:'modified',id:v.id}); merged.set(v.id,v); });
+        if(merged.size!==s.count){ await fullLoad(s); return; }        // contagem não bate: baixa tudo para garantir (rows ainda intacto, então as mudanças saem certas)
+        rows=merged; stamp=s; if(ch.length) emit(ch);
+      };
+      const load=async()=>{ if(busy){ again=true; return; } busy=true; try{ do{ again=false; await syncOnce(); }while(again&&!closed); } catch(e){ if(err) err(e); } finally{ busy=false; } };
       load();
       chan=sb.channel('rt-'+name+'-'+Math.random().toString(36).slice(2)).on('postgres_changes',{event:'*',schema:'public',table:name},p=>{
         if(p.eventType==='DELETE'){ const id=p.old&&p.old.id; if(rows.delete(id)) emit([{type:'removed',id}]); return; }

@@ -3,6 +3,13 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
+## v1.21 (commit HASH_PENDENTE)
+- Muito menos consumo do Supabase (limite de 5 GB/mês do plano grátis): a conferência de segurança de 20 s agora só pergunta "mudou alguma coisa?" (resposta de poucos bytes) e baixa só os registros alterados. A tabela inteira só é baixada quando algo foi apagado ou a cada 30 min, por garantia. A atualização imediata (tempo real) não mudou.
+- Estimativa: de ~110 MB/dia para ~14 MB/dia com as duas telas abertas.
+- Histórico por entregador: na tela "Entregadores" (admin e atendimento), clicar no nome abre as entregas dele (pedido, cliente, endereço, saída, entrega, tempo, situação), com filtro de período (hoje, 7 dias, 30 dias, tudo).
+- Novos testes: tests/adapter-sync.js (tempo real, queda do socket, rajadas, erros de rede, evento repetido) e tests/adapter-stress.js (teste pesado, 6 telas). O teste pesado achou e corrigiu um caso raro em que um pedido novo podia chegar sem o aviso de impressão.
+- Observação: alteração feita direto por SQL no Supabase precisa também atualizar o campo updated_at; senão a tela só pega pela conferência completa de 30 min (o tempo real avisa na hora).
+
 ## v1.20 (commit 619212e)
 - O sistema passa a falar DIRETO com o Supabase (não gasta mais o limite diário do Cloudflare). O túnel do próprio site (functions/sb) continua existindo só como reserva: se a rede bloquear o supabase.co, a página troca sozinha para o túnel e recarrega uma vez; depois de 12 h volta a tentar o direto.
 - Como o limite do Cloudflare deixou de ser problema, a conferência de segurança volta a 20 s em todas as tabelas, também com a tela escondida (igual à v1.19 e anteriores).
