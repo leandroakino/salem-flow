@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.20 (commit a definir)
+## v1.20 (commit 619212e)
 - O sistema passa a falar DIRETO com o Supabase (não gasta mais o limite diário do Cloudflare). O túnel do próprio site (functions/sb) continua existindo só como reserva: se a rede bloquear o supabase.co, a página troca sozinha para o túnel e recarrega uma vez; depois de 12 h volta a tentar o direto.
 - Como o limite do Cloudflare deixou de ser problema, a conferência de segurança volta a 20 s em todas as tabelas, também com a tela escondida (igual à v1.19 e anteriores).
 - A chave de login salva no navegador foi mantida (sb-<site>-auth-token), então ninguém precisa entrar de novo.
