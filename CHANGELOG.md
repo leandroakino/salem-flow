@@ -3,6 +3,12 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
+## v1.20 (commit a definir)
+- O sistema passa a falar DIRETO com o Supabase (não gasta mais o limite diário do Cloudflare). O túnel do próprio site (functions/sb) continua existindo só como reserva: se a rede bloquear o supabase.co, a página troca sozinha para o túnel e recarrega uma vez; depois de 12 h volta a tentar o direto.
+- Como o limite do Cloudflare deixou de ser problema, a conferência de segurança volta a 20 s em todas as tabelas, também com a tela escondida (igual à v1.19 e anteriores).
+- A chave de login salva no navegador foi mantida (sb-<site>-auth-token), então ninguém precisa entrar de novo.
+- Novo teste: tests/adapter-route.js (rota direta, queda para o túnel, retorno ao direto).
+
 ## v1.19.1 (commit b72ad2b)
 - Menos consumo do limite diário do Cloudflare (aviso de 75%): os pedidos continuam conferidos a cada 20 s, igual a antes, e o tempo real não mudou. As demais tabelas (clientes, produtos, usuários, estoque, log etc.), que já avisam sozinhas pelo tempo real, passam a ter a conferência de segurança a cada 5 min e só com a tela visível. Estimativa: de ~75-100 mil para ~15-20 mil requisições por dia.
 

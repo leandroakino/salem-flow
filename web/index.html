@@ -241,15 +241,20 @@ body.is-tv #view{max-width:none;padding-left:0;padding-right:0}
 <script>
 /* Salém Flow — adaptador Supabase: oferece ao sistema a mesma interface (db/assets/dl) usada na versão de teste. */
 (function(){
-const SUPABASE_URL=location.origin+'/sb'; // passa pelo túnel do próprio site (functions/sb): mais rápido e funciona em redes que bloqueiam o supabase.co
+/* v1.20: acesso DIRETO ao Supabase por padrão (não gasta o limite diário do Cloudflare).
+   O túnel do próprio site (functions/sb) fica só como reserva: se a rede bloquear o supabase.co, a página troca sozinha para o túnel (e volta a tentar o direto depois de 12 h). */
+const DIRECT_URL='https://ckdxemisvchffwkmqvyv.supabase.co', TUNNEL_URL=location.origin+'/sb';
+let ROUTE='direct'; try{ const r=JSON.parse(localStorage.getItem('sf_route')||'null'); if(r&&r.route==='tunnel'&&Date.now()-r.at<12*3600e3) ROUTE='tunnel'; }catch(e){}
+const SUPABASE_URL=ROUTE==='tunnel'?TUNNEL_URL:DIRECT_URL;
 const SUPABASE_KEY='sb_publishable_WcBIbNv6K8p07Yn3hn0PzQ__Rqns3bP'; // chave pública (feita para ficar no navegador); a segurança está nas regras (RLS) do banco
 if(!window.supabase){ window.SALEM_WEB={failed:true}; return; }
-const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'sb-'+location.hostname.split('.')[0]+'-auth-token'}});
+if(ROUTE==='direct'){ (async()=>{ try{ const c=new AbortController(), to=setTimeout(()=>c.abort(),7000); const r=await fetch(DIRECT_URL+'/auth/v1/settings',{headers:{apikey:SUPABASE_KEY},signal:c.signal,cache:'no-store'}); clearTimeout(to); if(r.status>=500) throw new Error('indisponivel'); }catch(e){ if(navigator.onLine===false) return; try{ if(!sessionStorage.getItem('sf_route_try')){ sessionStorage.setItem('sf_route_try','1'); localStorage.setItem('sf_route',JSON.stringify({route:'tunnel',at:Date.now()})); location.reload(); } }catch(e2){} } })(); }
 const must=r=>{ if(r.error) throw r.error; return r; };
 const clone=x=>JSON.parse(JSON.stringify(x));
 
-/* v1.19.1: os pedidos continuam conferidos a cada 20 s (igual a antes). As demais tabelas já avisam sozinhas pelo tempo real; a conferência extra delas é só segurança e fica a cada 5 min (e pausa com a tela escondida), para poupar o limite diário do Cloudflare. */
-const POLL_MS={orders:20000}, POLL_SLOW=300000;
+/* v1.20: com o acesso direto ao Supabase, a conferência de segurança volta a ser a cada 20 s em todas as tabelas (como antes da v1.19.1). */
+const POLL_MS=20000;
 const live={}; // cache por coleção, para emitir "snapshots" completos
 function row2doc(r){ return {id:r.id,exists:true,data:()=>clone(r.data),metadata:{hasPendingWrites:false,fromCache:false}}; }
 
@@ -275,7 +280,7 @@ function collection(name,ord,lim){
         if(p.eventType==='DELETE'){ const id=p.old&&p.old.id; if(rows.delete(id)) emit([{type:'removed',id}]); return; }
         const n=p.new; const had=rows.has(n.id); rows.set(n.id,{id:n.id,data:n.data,at:n.data&&n.data.at!=null?Number(n.data.at):null}); emit([{type:had?'modified':'added',id:n.id}]);
       }).subscribe(st=>{ if(st==='SUBSCRIBED'&&!first) load(); });
-      const poll=setInterval(()=>{ if(name==='orders'||!document.hidden) load(); },POLL_MS[name]||POLL_SLOW); const vis=()=>{ if(!document.hidden) load(); }; document.addEventListener('visibilitychange',vis); window.addEventListener('online',vis);
+      const poll=setInterval(load,POLL_MS); const vis=()=>{ if(!document.hidden) load(); }; document.addEventListener('visibilitychange',vis); window.addEventListener('online',vis);
       (live[name]=live[name]||[]).push(load);
       return ()=>{ closed=true; clearInterval(poll); document.removeEventListener('visibilitychange',vis); window.removeEventListener('online',vis); sb.removeChannel(chan); };
     }
@@ -311,7 +316,7 @@ window.SALEM_WEB={sb,db,assets,dl,photoURL,url:SUPABASE_URL,key:SUPABASE_KEY,cre
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.19.1';
+const APP_VERSION='1.20';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
