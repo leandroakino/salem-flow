@@ -248,6 +248,8 @@ const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSe
 const must=r=>{ if(r.error) throw r.error; return r; };
 const clone=x=>JSON.parse(JSON.stringify(x));
 
+/* v1.19.1: os pedidos continuam conferidos a cada 20 s (igual a antes). As demais tabelas já avisam sozinhas pelo tempo real; a conferência extra delas é só segurança e fica a cada 5 min (e pausa com a tela escondida), para poupar o limite diário do Cloudflare. */
+const POLL_MS={orders:20000}, POLL_SLOW=300000;
 const live={}; // cache por coleção, para emitir "snapshots" completos
 function row2doc(r){ return {id:r.id,exists:true,data:()=>clone(r.data),metadata:{hasPendingWrites:false,fromCache:false}}; }
 
@@ -273,7 +275,7 @@ function collection(name,ord,lim){
         if(p.eventType==='DELETE'){ const id=p.old&&p.old.id; if(rows.delete(id)) emit([{type:'removed',id}]); return; }
         const n=p.new; const had=rows.has(n.id); rows.set(n.id,{id:n.id,data:n.data,at:n.data&&n.data.at!=null?Number(n.data.at):null}); emit([{type:had?'modified':'added',id:n.id}]);
       }).subscribe(st=>{ if(st==='SUBSCRIBED'&&!first) load(); });
-      const poll=setInterval(load,20000); const vis=()=>{ if(!document.hidden) load(); }; document.addEventListener('visibilitychange',vis); window.addEventListener('online',vis);
+      const poll=setInterval(()=>{ if(name==='orders'||!document.hidden) load(); },POLL_MS[name]||POLL_SLOW); const vis=()=>{ if(!document.hidden) load(); }; document.addEventListener('visibilitychange',vis); window.addEventListener('online',vis);
       (live[name]=live[name]||[]).push(load);
       return ()=>{ closed=true; clearInterval(poll); document.removeEventListener('visibilitychange',vis); window.removeEventListener('online',vis); sb.removeChannel(chan); };
     }
@@ -309,7 +311,7 @@ window.SALEM_WEB={sb,db,assets,dl,photoURL,url:SUPABASE_URL,key:SUPABASE_KEY,cre
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.19';
+const APP_VERSION='1.19.1';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
