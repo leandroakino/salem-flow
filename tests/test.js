@@ -150,6 +150,7 @@ const mock = `
   await step('painel TV, gestão, auditoria, estoque', async () => {
     await login('Leandro');
     await page.locator('.tab', { hasText: 'Gestão' }).click(); await page.waitForSelector('text=Vendas');
+    { const g = await page.locator('.kpis').allInnerTexts(); const gt = g.join(' '); if (!/Na produção/.test(gt) || /Em andamento|Aguardando produção|Finalizados no período/.test(gt)) throw new Error('Gestão: ' + gt); if (process.env.SHOT3) await page.screenshot({ path: process.env.SHOT3 + '_gestao.png' }); }
     await page.locator('.tab', { hasText: 'Auditoria' }).click(); await page.waitForSelector('text=Pedido criado');
     await page.locator('.tab', { hasText: 'Estoque' }).click(); await page.waitForSelector('text=Rosa vermelha');
     await page.locator('.tab', { hasText: 'Expositor' }).click(); await page.waitForSelector('text=Conferência do expositor');
@@ -162,11 +163,17 @@ const mock = `
     const t = await page.locator('.tv').innerText(); if (/Maria|João/.test(t)) throw new Error('TV mostra nome de cliente');
     await page.evaluate(() => { const o = window.__store['orders/o0002']; o.items[0].desc = 'rosas vermelhas abertas'; o.buildNotes = 'laco dourado'; window.__notify(); });
     await page.waitForFunction(() => /rosas vermelhas abertas/.test(document.querySelector('.tv').innerText) && /Montagem: laco dourado/.test(document.querySelector('.tv').innerText));
+    { const hs = (await page.locator('.tvch h3').allInnerTexts()).join('|'); if (hs !== 'Na produção') throw new Error('painéis da TV: ' + hs); }
+    if (process.env.SHOT3) { await page.evaluate(() => { const b = window.__store['orders/o0002']; for (let i = 3; i <= 9; i++) { const o = JSON.parse(JSON.stringify(b)); o.id = 'o000' + i; o.num = i; o.key = 'k' + i; o.status = ['liberado', 'em_producao', 'aguardando_material', 'pronto_subir', 'liberado', 'finalizado', 'liberado'][i - 3]; o.client = { name: 'Cliente ' + i }; o.items = [{ name: ['Buquê de rosas', 'Arranjo de mesa', 'Cesta café', 'Orquídea', 'Buquê misto', 'Coroa', 'Girassóis'][i - 3], qty: 1, desc: 'detalhe ' + i }]; o.photos = []; window.__store['orders/o000' + i] = o; } window.__notify(); }); await page.waitForTimeout(600); await page.screenshot({ path: process.env.SHOT3 + '_tv.png' }); }
   });
   await step('gaveta do pedido atualiza após clicar na ação', async () => {
     await page.getByRole('button', { name: 'Sair do painel' }).click();
     await page.locator('.tab', { hasText: 'Pedidos' }).click();
-    if (!(await page.locator('#plist .col header', { hasText: 'Finalizados' }).count())) throw new Error('sem seção Finalizados');
+    if (!(await page.locator('#plist .col header', { hasText: 'Na produção' }).count())) throw new Error('sem seção Na produção'); if (await page.locator('#plist .col header', { hasText: /Finalizados|Prontos para subir|Em produção|Liberados/ }).count()) throw new Error('colunas antigas ainda aparecem');
+    await page.locator('.tab', { hasText: 'Produção' }).first().click(); await page.waitForSelector('.board');
+    { const hs = await page.locator('.board .col header span:first-child').allInnerTexts(); if (hs.join('|') !== 'Na produção|Problemas e bloqueios') throw new Error('colunas da fila: ' + hs.join('|')); if (process.env.SHOT2) await page.screenshot({ path: process.env.SHOT2 + '_fila.png' }); }
+    await page.locator('.tab', { hasText: 'Pedidos' }).click(); if (process.env.SHOT2) await page.screenshot({ path: process.env.SHOT2 + '_pedidos.png' });
+    { const opts = await page.locator('#pf-status option').allInnerTexts(); if (!opts.includes('Na produção') || opts.some(x => /^(Finalizado|Pronto para subir|Em produção|Liberado|Aguardando produção)$/.test(x))) throw new Error('filtro de status: ' + opts.join(',')); await page.locator('#pf-status').selectOption('na_producao'); if (!(await page.locator('#plist').innerText()).includes('#0002')) throw new Error('filtro Na produção não achou #0002'); await page.locator('#pf-status').selectOption('abertos'); }
     await page.locator('.ocard', { hasText: '#0002' }).first().click();
     await page.waitForSelector('.drawer');
     await page.waitForFunction(() => document.querySelector('.drawer') && document.querySelector('.drawer').innerText.includes('Recebi da produção'));
@@ -213,7 +220,7 @@ const mock = `
   await step('v1.19: item avulso sugere itens anteriores e preenche o preço', async () => {
     await page.keyboard.press('Escape');
     await btn('+ Novo pedido').click(); await page.waitForSelector('#fo-phone');
-    await btn('+ Item avulso').click();
+    await btn('+ Item avulso').click(); await page.waitForTimeout(200);
     const opts = await page.locator('#fo-items option').evaluateAll(a => a.map(o => o.value));
     if (!opts.includes('Ferrero Rocher')) throw new Error('sugestões: ' + opts.join(','));
     await page.locator('input[data-f=name][data-i]').last().fill('Ferrero Rocher');

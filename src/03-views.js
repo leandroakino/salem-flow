@@ -186,6 +186,7 @@ function pedidosList(){
   if(q) L=L.filter(o=>String(o.num)===String(Number(qd))||(o.client&&o.client.name.toLowerCase().includes(q))||(o.recipient&&o.recipient.toLowerCase().includes(q))||(qd.length>=4&&digits(o.client&&o.client.phone).includes(qd)));
   if(PF.status==='abertos') L=L.filter(o=>o.status!=='concluido'&&o.status!=='cancelado');
   else if(PF.status==='atrasados') L=L.filter(isLate);
+  else if(PF.status==='na_producao') L=L.filter(o=>INPROD.includes(o.status));
   else if(PF.status!=='todos') L=L.filter(o=>o.status===PF.status);
   if(PF.channel) L=L.filter(o=>o.channel===PF.channel);
   if(PF.when==='hoje') L=L.filter(o=>o.date===todayKey());
@@ -194,13 +195,13 @@ function pedidosList(){
   if(PF.slot) L=L.filter(o=>{ if(!o.time) return (o.period==='manha'&&PF.slot==='manha')||(o.period==='tarde'&&PF.slot==='tarde'); const h=Number(o.time.slice(0,2)); return PF.slot==='manha'?h<12:PF.slot==='tarde'?h>=12&&h<18:h>=18; });
   L.sort((a,b)=>PF.status==='abertos'||PF.status==='atrasados'?(deadline(a)||0)-(deadline(b)||0):b.num-a.num);
   if(!L.length) return '<div class="empty">Nenhum pedido encontrado com esses filtros.</div>';
-  const groups=[['Rascunhos',['rascunho'],'gray'],['Liberados',['liberado','aguardando_prod'],'blue'],['Em produção',['em_producao','aguardando_material'],'amber'],['Problemas e bloqueios',['bloqueado','divergencia','entrega_problema'],'red'],['Finalizados',['finalizado'],'teal'],['Prontos para subir / em transporte',['pronto_subir','em_transporte'],'green'],['Aguardando retirada ou entrega',['recebido'],'green'],['Saiu para entrega',['saiu_entrega'],'sky'],['Concluídos',['concluido'],'gray'],['Cancelados',['cancelado'],'gray']];
+  const groups=[['Rascunhos',['rascunho'],'gray'],['Na produção',[...INPROD],'amber'],['Problemas e bloqueios',['bloqueado','divergencia','entrega_problema'],'red'],['Aguardando retirada ou entrega',['recebido'],'green'],['Saiu para entrega',['saiu_entrega'],'sky'],['Concluídos',['concluido'],'gray'],['Cancelados',['cancelado'],'gray']];
   const shown=L.slice(0,150);
-  return `<div class="board">${groups.map(([t,sts,c],i)=>{ const G=shown.filter(o=>sts.includes(o.status)); if(!G.length&&i>=8) return ''; return `<section class="col" style="border-top:4px solid var(--s-${c})"><header><span>${t}</span><span class="cnt">${G.length}</span></header><div class="cb">${G.map(orderRow).join('')||'<div class="empty small">Vazio</div>'}</div></section>`; }).join('')}</div>`;
+  return `<div class="board">${groups.map(([t,sts,c],i)=>{ const G=shown.filter(o=>sts.includes(o.status)); if(!G.length&&i>=5) return ''; return `<section class="col" style="border-top:4px solid var(--s-${c})"><header><span>${t}</span><span class="cnt">${G.length}</span></header><div class="cb">${G.map(orderRow).join('')||'<div class="empty small">Vazio</div>'}</div></section>`; }).join('')}</div>`;
 }
 function viewPedidos(){
   const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${l}</option>`).join('');
-  const stOpts={abertos:'Abertos',atrasados:'Atrasados',todos:'Todos',concluido:'Concluídos',cancelado:'Cancelados',...Object.fromEntries(Object.entries(ST).filter(([k])=>!['concluido','cancelado'].includes(k)).map(([k,v])=>[k,v.l]))};
+  const stOpts={abertos:'Abertos',atrasados:'Atrasados',todos:'Todos',concluido:'Concluídos',cancelado:'Cancelados',na_producao:'Na produção',...Object.fromEntries(Object.entries(ST).filter(([k])=>!['concluido','cancelado',...INPROD].includes(k)||k==='aguardando_material').map(([k,v])=>[k,v.l]))};
   const nAct=(PF.status!=='abertos'?1:0)+(PF.channel?1:0)+(PF.when!=='todos'?1:0)+(PF.slot?1:0);
   return `<div class="toolbar pf${PF.open?' open':''}"><div class="grow"><input id="pf-q" class="inp" type="search" placeholder="Buscar por número, cliente ou telefone" value="${esc(PF.q)}" aria-label="Buscar pedido"></div><button class="btn pf-tog" data-act="pf-tog" aria-expanded="${PF.open}">Filtros${nAct?' ('+nAct+')':''}</button>
     <select id="pf-status" class="sel" aria-label="Status">${opt(stOpts,PF.status)}</select>
@@ -213,11 +214,11 @@ function viewPedidos(){
 
 /* ---------- fila de produção ---------- */
 function viewFila(){
-  const defs=[['Aguardando produção',['liberado','aguardando_prod'],'violet'],['Em produção',['em_producao','aguardando_material'],'amber'],['Finalizados',['finalizado'],'teal'],['Prontos para subir',['pronto_subir','em_transporte'],'green'],['Problemas e bloqueios',['bloqueado','divergencia'],'red']];
+  const defs=[['Na produção',INPROD,'amber'],['Problemas e bloqueios',['bloqueado','divergencia'],'red']];
   const O=arr('orders');
   return `<div class="row between" style="margin:6px 0 12px"><h2>Fila de produção</h2><span class="muted small">Atualiza sozinha. Toque no pedido para ver detalhes.</span></div><div class="board">${defs.map(([t,sts,c],di)=>{
     const L=O.filter(o=>sts.includes(o.status)).sort((a,b)=>(deadline(a)||9e15)-(deadline(b)||9e15));
-    return `<section class="col" style="border-top:4px solid var(--s-${c})"><header><span>${t}</span><span class="cnt">${L.length}</span></header><div class="cb">${(di<2?groupedList(L,prodCard):L.map(prodCard).join(''))||'<div class="empty small">Vazio</div>'}</div></section>`;
+    return `<section class="col" style="border-top:4px solid var(--s-${c})"><header><span>${t}</span><span class="cnt">${L.length}</span></header><div class="cb">${(di<1?groupedList(L,prodCard):L.map(prodCard).join(''))||'<div class="empty small">Vazio</div>'}</div></section>`;
   }).join('')}</div>`;
 }
 
@@ -423,9 +424,8 @@ function viewDash(){
   const P=sold.filter(o=>o.createdAt>=t0); const tot=P.reduce((a,o)=>a+o.total,0);
   const byCh={}, byCat={}; P.forEach(o=>{ byCh[o.channel]=(byCh[o.channel]||0)+o.total; o.items.forEach(i=>{byCat[i.category]=(byCat[i.category]||0)+i.qty*i.price;}); });
   const act=O.filter(isActive);
-  const prodT=P.filter(o=>o.times&&o.times.inicioAt&&o.times.finalizadoAt).map(o=>o.times.finalizadoAt-o.times.inicioAt);
-  const lib2ini=P.filter(o=>o.times&&o.times.liberadoAt&&o.times.inicioAt).map(o=>o.times.inicioAt-o.times.liberadoAt);
-  const fin2rec=P.filter(o=>o.times&&o.times.finalizadoAt&&o.times.recebidoAt).map(o=>o.times.recebidoAt-o.times.finalizadoAt);
+  const prodT=P.filter(o=>!o.skipProd&&o.times&&o.times.liberadoAt&&o.times.recebidoAt&&o.times.recebidoAt>=o.times.liberadoAt).map(o=>o.times.recebidoAt-o.times.liberadoAt);
+  const entT=P.filter(o=>o.status==='concluido'&&o.delivery&&o.delivery.outAt&&o.delivery.doneAt&&o.delivery.doneAt>=o.delivery.outAt).map(o=>o.delivery.doneAt-o.delivery.outAt);
   const retr=P.reduce((a,o)=>a+(o.divCount||0),0);
   const stalled=act.filter(o=>STALL[o.status]&&now()-(o.statusAt||o.createdAt)>STALL[o.status]*60000).length;
   const stock=arr('stock'); const below=stock.filter(i=>i.min>0&&totalQty(i)<i.min); const val=stock.reduce((a,i)=>a+totalQty(i)*(i.cost||0),0);
@@ -438,8 +438,8 @@ function viewDash(){
   return `<div class="row between"><h2>Gestão da operação</h2><div class="row"><div class="pillbtns">${[['hoje','Hoje'],['semana','7 dias'],['mes','Este mês'],['tudo','Tudo']].map(([k,l])=>`<button class="btn sm ${DP===k?'primary':''}" data-act="dp" data-v="${k}">${l}</button>`).join('')}</div></div></div>
     <div class="sec" style="margin-top:14px"><h2>Vendas</h2><div class="kpis" style="margin-top:10px">${K(money(sd.t),'Hoje · '+sd.n+' pedidos')}${K(money(sw.t),'Últimos 7 dias · '+sw.n+' pedidos')}${K(money(sm.t),'Este mês · '+sm.n+' pedidos')}${K(money(P.length?tot/P.length:0),'Ticket médio no período')}</div>
     <div class="grid2" style="margin-top:12px"><div class="card"><h3>Por canal (período)</h3><div style="margin-top:10px">${barsHTML(Object.entries(byCh).map(([k,v])=>[CHANNELS[k]||k,v]).sort((a,b)=>b[1]-a[1]),money)}</div></div><div class="card"><h3>Por categoria (período)</h3><div style="margin-top:10px">${barsHTML(Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,7),money)}</div></div></div></div>
-    <div class="sec"><h2>Produção</h2><div class="kpis" style="margin-top:10px">${K(act.filter(o=>['liberado','aguardando_prod'].includes(o.status)).length,'Aguardando produção')}${K(act.filter(o=>['em_producao','aguardando_material'].includes(o.status)).length,'Em andamento')}${K(act.filter(isLate).length,'Atrasados agora')}${K(prodT.length?dur(avg(prodT)):'—','Tempo médio de produção')}${K(P.filter(o=>o.times&&o.times.finalizadoAt).length,'Finalizados no período')}${K(retr,'Divergências e retrabalhos')}</div></div>
-    <div class="sec"><h2>Tempos e ocorrências</h2><div class="kpis" style="margin-top:10px">${K(lib2ini.length?dur(avg(lib2ini)):'—','Liberação até início da produção')}${K(fin2rec.length?dur(avg(fin2rec)):'—','Finalização até recebimento')}${K(stalled,'Pedidos sem atualização')}${K(occ,'Ocorrências registradas')}</div></div>
+    <div class="sec"><h2>Produção</h2><div class="kpis" style="margin-top:10px">${K(act.filter(o=>INPROD.includes(o.status)).length,'Na produção')}${K(act.filter(isLate).length,'Atrasados agora')}${K(prodT.length?dur(avg(prodT)):'—','Tempo até receber')}${K(P.filter(o=>!o.skipProd&&o.times&&o.times.recebidoAt).length,'Recebidos da produção')}${K(retr,'Divergências e retrabalhos')}</div></div>
+    <div class="sec"><h2>Tempos e ocorrências</h2><div class="kpis" style="margin-top:10px">${K(entT.length?dur(avg(entT)):'—','Tempo médio das entregas')}${K(stalled,'Pedidos sem atualização')}${K(occ,'Ocorrências registradas')}</div></div>
     <div class="sec"><h2>Estoque</h2><div class="kpis" style="margin-top:10px">${K(below.length,'Itens abaixo do mínimo')}${K(money(val),'Valor estimado do estoque')}${K(num(lossFlow.reduce((a,l)=>a+l.qty,0)),'Flores perdidas no período')}${K(money(lossP.reduce((a,l)=>a+(l.cost||0),0)),'Perdas financeiras no período')}</div>
     <div class="grid2" style="margin-top:12px"><div class="card"><h3>Mais utilizados (período)</h3><div style="margin-top:10px">${barsHTML(usedRows,num)}</div></div><div class="card"><h3>Últimas compras</h3><div class="stack small" style="margin-top:10px">${buys.map(b=>`<div class="row between"><span>${esc(b.name)} · ${num(b.qty)} ${esc(b.unit)}</span><span class="muted">${money(b.qty*b.cost)} · ${fDT(b.at)}</span></div>`).join('')||'<span class="muted">Nenhuma entrada registrada.</span>'}</div></div></div></div>
     <div class="sec"><h2>Relatórios</h2><div class="row" style="margin-top:10px"><button class="btn" data-act="exp-orders">Exportar pedidos (CSV)</button><button class="btn" data-act="exp-stock">Exportar estoque (CSV)</button><button class="btn" data-act="exp-losses">Exportar perdas (CSV)</button></div><p class="muted small">Os arquivos CSV abrem direto no Excel. O filtro de período acima vale para os pedidos exportados.</p></div>`;
@@ -488,7 +488,7 @@ function tvListHTML(L,c,pi){
 function viewTV(){
   const O=arr('orders').filter(o=>PIPE.includes(o.status)&&isActive(o));
   const sort=L=>L.sort((a,b)=>(deadline(a)||9e15)-(deadline(b)||9e15));
-  const panels=[['Aguardando produção','violet',sort(O.filter(o=>['liberado','aguardando_prod'].includes(o.status)))],['Em produção','amber',sort(O.filter(o=>['em_producao','aguardando_material','bloqueado'].includes(o.status)))],['Prontos para subir','green',sort(O.filter(o=>['finalizado','pronto_subir','em_transporte'].includes(o.status)))]];
+  const panels=[['Na produção','amber',sort(O.filter(o=>INPROD.includes(o.status)||o.status==='bloqueado'))]];
   tvTrack(panels);
   const late=O.filter(isLate).length, soon=O.filter(isSoon).length, ctl=!!me&&!TVONLY;
   const stale=!navigator.onLine||staleMsg;
@@ -496,7 +496,7 @@ function viewTV(){
     <div class="tvkpi"><span class="kpi k-late ${late?'on':''}"><b>${late}</b>atrasados</span><span class="kpi k-soon ${soon?'on':''}"><b>${soon}</b>perto do prazo</span><span class="kpi"><b>${O.length}</b>no fluxo</span>${stale?'<span class="tvsync">Sem conexão: dados podem estar desatualizados</span>':''}</div>
     <div class="tvclock"><b id="tvclock"></b><span id="tvdate"></span></div>
     ${ctl?`<div class="tvctl"><button class="tvbtn" data-act="tv-full">Tela cheia</button><button class="tvbtn" data-act="nav" data-v="${NAV[R()][0]}">Sair do painel</button><button class="tvbtn tvic" id="tvsnd" data-act="tv-snd"></button></div>`:''}</div>
-    <div class="tvcols">${panels.map(([t,c,L],pi)=>`<section class="tvcol" style="--c:var(--s-${c})"><div class="tvch"><i></i><h3>${t}</h3><span class="ct">${L.length}</span></div><div class="tvlist">${tvListHTML(L,c,pi)||'<div class="tvempty">Nenhum pedido nesta etapa</div>'}</div></section>`).join('')}</div></div>`;
+    <div class="tvcols one">${panels.map(([t,c,L],pi)=>`<section class="tvcol" style="--c:var(--s-${c})"><div class="tvch"><i></i><h3>${t}</h3><span class="ct">${L.length}</span></div><div class="tvlist">${tvListHTML(L,c,pi)||'<div class="tvempty">Nenhum pedido nesta etapa</div>'}</div></section>`).join('')}</div></div>`;
 }
 let tvCtx=null, tvSnd=(lsGet('salem.tvsound')!=='off');
 function tvAudio(){ try{ if(!tvCtx){ const A=window.AudioContext||window.webkitAudioContext; if(!A) return null; tvCtx=new A(); } if(tvCtx.state==='suspended'&&tvCtx.resume) tvCtx.resume(); return tvCtx; }catch(e){ return null; } }

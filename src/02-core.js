@@ -41,6 +41,8 @@ const ST={
   entrega_problema:{l:'Problema na entrega',c:'red'}, concluido:{l:'Concluído',c:'gray'}, cancelado:{l:'Cancelado',c:'gray'}
 };
 /* v1.19: a produção não clica; o atendimento confirma 'Recebi' direto de qualquer etapa da produção */
+/* v1.22: a produção não clica mais; tudo que está com ela (e ainda não foi recebido) aparece como "Na produção" */
+const INPROD=['liberado','aguardando_prod','em_producao','aguardando_material','finalizado','pronto_subir','em_transporte'];
 const RECV_OK=['liberado','aguardando_prod','em_producao','aguardando_material','finalizado','pronto_subir','em_transporte'];
 const PIPE=['liberado','aguardando_prod','em_producao','aguardando_material','bloqueado','finalizado','pronto_subir','em_transporte','divergencia'];
 const CHANNELS={presencial:'Presencial',whatsapp:'WhatsApp',instagram:'Instagram',outro:'Outro'};
@@ -136,7 +138,7 @@ const isActive=o=>o.status!=='concluido'&&o.status!=='cancelado'&&o.status!=='ra
 const isLate=o=>isActive(o)&&deadline(o)!=null&&now()>deadline(o);
 const isSoon=o=>isActive(o)&&!isLate(o)&&deadline(o)!=null&&deadline(o)-now()<90*60000&&PIPE.includes(o.status);
 const itemsText=o=>(o.items||[]).map(i=>i.qty+'× '+i.name).join(', ');
-const stLabel=o=>o.status==='recebido'?(o.type==='entrega'?'Aguardando entrega':'Aguardando retirada'):o.status==='concluido'?(o.outcome==='entrega'?'Entregue':'Retirada concluída'):ST[o.status].l;
+const stLabel=o=>(INPROD.includes(o.status)&&o.status!=='aguardando_material')?'Na produção':o.status==='recebido'?(o.type==='entrega'?'Aguardando entrega':'Aguardando retirada'):o.status==='concluido'?(o.outcome==='entrega'?'Entregue':'Retirada concluída'):ST[o.status].l;
 const chip=o=>`<span class="chip c-${ST[o.status].c}">${esc(stLabel(o))}</span>`;
 const orderNum=o=>'#'+String(o.num).padStart(4,'0');
 const calcSub=items=>items.reduce((a,i)=>a+(Number(i.qty)||0)*(Number(i.price)||0),0);

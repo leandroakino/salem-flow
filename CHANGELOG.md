@@ -3,6 +3,15 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
+## v1.22 (commit HASH_PENDENTE)
+- A produção não clica mais, então as etapas "Aguardando produção", "Em produção", "Finalizado" e "Pronto para subir" nunca se moviam. Agora tudo que está com a produção e ainda não foi recebido aparece como uma coisa só: **"Na produção"**.
+- Tela de Pedidos: os grupos Liberados, Em produção, Finalizados e Prontos para subir viraram um grupo "Na produção". O filtro de status ganhou "Na produção" e perdeu as opções que ficavam vazias.
+- Fila de produção: duas colunas, "Na produção" e "Problemas e bloqueios".
+- Painel da TV: uma coluna só, "Na produção", com os cartões em 3 colunas.
+- Gestão: "Na produção", "Tempo até receber" (da liberação até "Recebi da produção"), "Recebidos da produção" e "Tempo médio das entregas" no lugar dos indicadores que dependiam de cliques da produção.
+- A etiqueta do pedido mostra "Na produção" nesses estados; "Aguardando material" continua separado.
+- Teste do item avulso estabilizado (pausa curta); novos testes da TV, da Gestão e do filtro.
+
 ## v1.21 (commit 0b0c9bc)
 - Muito menos consumo do Supabase (limite de 5 GB/mês do plano grátis): a conferência de segurança de 20 s agora só pergunta "mudou alguma coisa?" (resposta de poucos bytes) e baixa só os registros alterados. A tabela inteira só é baixada quando algo foi apagado ou a cada 30 min, por garantia. A atualização imediata (tempo real) não mudou.
 - Estimativa: de ~110 MB/dia para ~14 MB/dia com as duas telas abertas.
