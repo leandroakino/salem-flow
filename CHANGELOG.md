@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.24 (commit HASH_PENDENTE)
+## v1.24 (commit e37bbf2)
 - Botão "Apagar pedido (teste)" no pedido aberto, só para o administrador, para limpar pedidos de teste sem precisar mexer no banco. Pede para digitar o número do pedido; avisa se a ficha já saiu embaixo e se o pedido consta como pago; bloqueia pedido que movimentou estoque (usar "Cancelar pedido", que devolve o estoque). Cada pedido apagado fica registrado no log geral (quem, cliente e valor).
 - Para pedido de cliente de verdade continua valendo "Cancelar pedido".
 - Novo teste da exclusão (visibilidade só do admin, número errado, cancelar, estoque, log).
