@@ -3,7 +3,7 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
-## v1.22 (commit HASH_PENDENTE)
+## v1.22 (commit 193e637)
 - A produção não clica mais, então as etapas "Aguardando produção", "Em produção", "Finalizado" e "Pronto para subir" nunca se moviam. Agora tudo que está com a produção e ainda não foi recebido aparece como uma coisa só: **"Na produção"**.
 - Tela de Pedidos: os grupos Liberados, Em produção, Finalizados e Prontos para subir viraram um grupo "Na produção". O filtro de status ganhou "Na produção" e perdeu as opções que ficavam vazias.
 - Fila de produção: duas colunas, "Na produção" e "Problemas e bloqueios".
