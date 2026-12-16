@@ -249,6 +249,35 @@ const mock = `
     await page.locator('#f-release').click(); await closeFicha();
     await page.waitForFunction(() => Object.values(window.__store).some(d => d.client && d.client.name === 'Carla' && d.status === 'recebido' && d.skipProd && d.noProd));
   });
+  await step('editar pedido que está na produção e marcar "não passa pela produção": sai da produção e avisa para descartar a ficha', async () => {
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { const st = window.__store; const src = Object.values(st).find(d => d.client && d.client.name === 'Carla'); const t = Date.now();
+      st['orders/o0950'] = { ...JSON.parse(JSON.stringify(src)), id: 'o0950', num: 950, key: 'k950', client: { name: 'Beatriz Ficha', phone: '92 98888-7777' }, status: 'liberado', statusAt: t - 60000, skipProd: false, noProd: false, times: { liberadoAt: t - 60000 }, printed: { prod: t - 55000 }, history: [{ at: t - 60000, by: 'Rebeca', act: 'Pedido liberado para produção' }], items: [{ name: 'Caixa de bombons', qty: 1, price: 40, desc: 'Caixa de bombons' }] }; window.__notify(); });
+    await login('Atendimento 1');
+    await page.locator('.ocard', { hasText: '#0950' }).first().click(); await page.waitForSelector('.drawer');
+    await page.getByRole('button', { name: 'Editar pedido' }).click(); await page.waitForSelector('input[data-f=noProd]');
+    await page.locator('input[data-f=noProd]').check();
+    await page.locator('#f-release, [data-act=f-save]').first().click(); await page.waitForSelector('#dlg .sheet');
+    { const tx = await page.locator('#dlg .sheet').innerText(); if (!/Tirar da produção\?/.test(tx) || !tx.includes('#0950') || !/NÃO PRODUZIR/.test(tx) || !/rádio/.test(tx)) throw new Error('pop-up: ' + tx); }
+    if (process.env.SHOT4) await page.screenshot({ path: process.env.SHOT4 });
+    await page.locator('#dlg').getByRole('button', { name: 'Cancelar' }).click(); await page.waitForTimeout(400);
+    { const o = await page.evaluate(() => window.__store['orders/o0950']); if (o.status !== 'liberado' || o.skipProd) throw new Error('Cancelar no pop-up não deveria mudar o pedido: ' + o.status); if (!(await page.locator('input[data-f=noProd]').count())) throw new Error('Cancelar deveria manter o formulário aberto'); }
+    await page.locator('#f-release, [data-act=f-save]').first().click(); await page.waitForSelector('#dlg .sheet'); await page.locator('#dlg').getByRole('button', { name: 'Sim, tirar da produção' }).click(); await closeFicha();
+    await page.waitForFunction(() => { const o = window.__store['orders/o0950']; return o && o.status === 'recebido'; });
+    const o = await page.evaluate(() => window.__store['orders/o0950']);
+    if (!o.skipProd || !o.noProd) throw new Error('não marcou skipProd/noProd');
+    if (o.changedAt) throw new Error('não deveria ficar como "alterado" (reimprimiria a ficha)');
+    if (!o.history.some(h => h.act === 'Sem produção')) throw new Error('histórico sem "Sem produção": ' + JSON.stringify(o.history.map(h => h.act)));
+    if (!o.times.recebidoAt || !o.times.liberadoAt) throw new Error('tempos: ' + JSON.stringify(o.times));
+    await page.keyboard.press('Escape');
+    // pedido que ainda NÃO estava na produção (sem ficha) editado normalmente continua como estava
+    await page.evaluate(() => { const st = window.__store; const t = Date.now(); st['orders/o0951'] = { ...JSON.parse(JSON.stringify(st['orders/o0950'])), id: 'o0951', num: 951, key: 'k951', client: { name: 'Camila Normal', phone: '92 97777-6666' }, status: 'liberado', skipProd: false, noProd: false, times: { liberadoAt: t - 60000 }, printed: { prod: t - 55000 } }; window.__notify(); });
+    await page.locator('.ocard', { hasText: '#0951' }).first().click(); await page.waitForSelector('.drawer');
+    await page.getByRole('button', { name: 'Editar pedido' }).click(); await page.waitForSelector('input[data-f=noProd]');
+    await page.fill('input[data-f=time]', '21:30'); await page.locator('#f-release, [data-act=f-save]').first().click(); await page.waitForTimeout(500); if (/Tirar da produção/.test(await page.locator('#dlg').innerText().catch(() => ''))) throw new Error('edição comum não deve abrir o pop-up de tirar da produção'); await closeFicha();
+    await page.waitForFunction(() => { const o = window.__store['orders/o0951']; return o && o.changedAt; });
+    const o2 = await page.evaluate(() => window.__store['orders/o0951']); if (o2.status !== 'liberado' || o2.skipProd) throw new Error('edição comum não deveria tirar da produção: ' + o2.status);
+  });
   await step('entregador: pega, entrega e fecha o fluxo', async () => {
     await page.keyboard.press('Escape');
     await page.evaluate(() => {

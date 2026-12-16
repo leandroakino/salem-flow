@@ -220,6 +220,15 @@ async function saveOrder(F,release){
     if(cur.client.name!==body.client.name||cur.client.phone!==body.client.phone||cur.address!==body.address||(cur.recipient||'')!==body.recipient||(cur.recipientPhone||'')!==body.recipientPhone||(cur.deliveryNote||'')!==body.deliveryNote||cur.card!==body.card||cur.cardMsg!==body.cardMsg||cur.buildNotes!==body.buildNotes||cur.notes!==body.notes||cur.type!==body.type||cur.channel!==body.channel) ent.push(['Pedido editado','Dados do cliente, entrega ou observações']);
     if(!ent.length) ent.push(['Pedido salvo','Sem alterações de conteúdo']);
     if(cur.status==='rascunho'&&release){ if((await releaseOrder({...cur,items:body.items,noProd:body.noProd},pt,ent))===false) return false; }
+    else if(cur.status!=='rascunho'&&!cur.skipProd&&['liberado','aguardando_prod','em_producao','aguardando_material','bloqueado'].includes(cur.status)&&skipOf(body)){
+      /* v1.23: pedido já estava com a produção e foi editado para "não passa pela produção": sai da produção na hora (e a estação de baixo imprime o aviso "NÃO PRODUZIR") */
+      if(!(await confirmDlg('Tirar da produção?',`O pedido <b>${esc(orderNum(cur))}</b> já está com a produção.<br>Ao salvar:<br>• ele sai da produção e vai direto para retirada ou entrega<br>• a impressora de baixo imprime o aviso <b>NÃO PRODUZIR</b><br>• a produção recebe uma notificação com som<br><br>Se a produção já começou a montar, avise por rádio também.`,'Sim, tirar da produção'))) return false;
+      const plan=directPlan(body.items); if(plan.length&&!(await checkDirectStock(plan))) return false;
+      Object.assign(pt,{status:'recebido',skipProd:true,receivedBy:me.name,block:null,waitReason:null,times:{recebidoAt:now()}});
+      if(plan.length) pt.directUsed=[...(cur.directUsed||[]),...plan];
+      await oact(cur,pt,...ent,['Sem produção','Marcado pelo atendimento depois de enviado à produção'+(plan.length?'. Baixa de estoque da loja':'')]);
+      await applyDirect(cur.id,plan,cur);
+    }
     else { if(cur.status!=='rascunho') pt.changedAt=now(); await oact(cur,pt,...ent); }
   } else {
     if(arr('orders').some(o=>o.key===F.key)) return true;

@@ -24,9 +24,12 @@ let fails=0; const ok=(c,m)=>{ console.log((c?'OK   ':'FAIL ')+m); if(!c) fails+
     await db.doc('orders/o3').set({...base,id:'o3',num:13,status:'liberado',skipProd:true,times:{liberadoAt:now-2000}});
     await db.doc('orders/o4').set({...base,id:'o4',num:14,status:'em_producao',times:{liberadoAt:now-60000},printed:{prod:now-50000}});
     await db.doc('orders/o5').set({...base,id:'o5',num:15,status:'liberado',times:{liberadoAt:now-60000},printed:{prod:now-50000},changedAt:now-3000});
+    await db.doc('orders/o7').set({...base,id:'o7',num:17,status:'recebido',skipProd:true,statusAt:now-4000,times:{liberadoAt:now-60000,recebidoAt:now-4000},printed:{prod:now-50000}});
+    await db.doc('orders/o8').set({...base,id:'o8',num:18,status:'recebido',skipProd:true,statusAt:now-4000,times:{liberadoAt:now-2000,recebidoAt:now-2000}});
     await db.doc('orders/o6').set({...base,id:'o6',num:16,status:'cancelado',statusAt:now-4000,times:{liberadoAt:now-60000},printed:{prod:now-50000}}); });
   await page.waitForTimeout(5000);
-  const r=await page.evaluate(()=>({ifr:[...document.querySelectorAll('iframe')].map(f=>(/CANCELADO/.test(f.srcdoc)?'X':'')+(f.srcdoc.match(/#00(\d\d)/)||[])[1]), st:Object.fromEntries(['o1','o2','o3','o4','o5','o6'].map(k=>[k,window.__store['orders/'+k].printed||null])), pill:(document.getElementById('estacao')||{}).textContent}));
+  const r=await page.evaluate(()=>({ifr:[...document.querySelectorAll('iframe')].map(f=>(/CANCELADO/.test(f.srcdoc)?'X':/NAO PRODUZIR/.test(f.srcdoc)?'D':'')+(f.srcdoc.match(/#00(\d\d)/)||[])[1]), st:Object.fromEntries(['o1','o2','o3','o4','o5','o6','o7','o8'].map(k=>[k,window.__store['orders/'+k].printed||null])), pill:(document.getElementById('estacao')||{}).textContent}));
+  if(process.env.SAVE){ const h=await page.evaluate(()=>[...document.querySelectorAll('iframe')].map(f=>f.srcdoc).filter(x=>/NAO PRODUZIR|PEDIDO ALTERADO|CANCELADO/.test(x))); h.forEach((x,i)=>require('fs').writeFileSync(process.env.SAVE+i+'.html',x.replace(/<script>[\s\S]*?<\/script>/,''))); }
   console.log(JSON.stringify(r));
   const has=x=>r.ifr.includes(x);
   ok(has('11'),'imprime embaixo assim que o pedido é liberado (sem esperar iniciar)');
@@ -35,9 +38,12 @@ let fails=0; const ok=(c,m)=>{ console.log((c?'OK   ':'FAIL ')+m); if(!c) fails+
   ok(!has('14')&&r.st.o4.prod<Date.now()-40000,'pedido já impresso não repete');
   ok(has('15')&&r.st.o5.prod>Date.now()-10000,'pedido alterado depois de impresso reimprime');
   ok(has('X16')&&r.st.o6.cancel,'pedido cancelado gera aviso de cancelamento');
+  ok(has('D17')&&r.st.o7.discard,'pedido que já tinha ficha e passou a "não passa pela produção" imprime NÃO PRODUZIR');
+  ok(!has('D18')&&!has('18')&&!(r.st.o8&&r.st.o8.discard),'pedido sem produção que nunca teve ficha não imprime aviso');
+  ok(!has('17'),'o aviso NÃO PRODUZIR não vem junto de uma ficha nova');
   ok(r.st.o1&&r.st.o1.prod,'pedido 0011 marcado como impresso');
   await page.waitForTimeout(3000);
-  const n=await page.evaluate(()=>document.querySelectorAll('iframe').length); ok(n<=3,'não repete a impressão ('+n+')');
+  const n=await page.evaluate(()=>document.querySelectorAll('iframe').length); ok(n<=4,'não repete a impressão ('+n+')');
   ok(errs.length===0,'sem erros de página '+errs.join('|'));
   await b.close(); process.exit(fails?1:0);
 })();

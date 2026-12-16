@@ -177,10 +177,18 @@ function stationScan(){
         const first=!pr.prod?lib:0, alt=(pr.prod&&o.changedAt&&o.changedAt>pr.prod)?o.changedAt:0, at=first||alt;
         if(at&&t-at<=ST_WINDOW_PROD&&!stBusy.has(o.id+'prod'+at)){ stBusy.add(o.id+'prod'+at); run(()=>stationJob(o,'prod')); }
       }
+      // pedido que já tinha ficha embaixo e passou a "não passa pela produção": avisa para descartar a ficha e não produzir
+      if(o.skipProd&&pr.prod&&!pr.discard){ const at=(o.times||{}).recebidoAt||o.statusAt||0; if(at&&t-at<=ST_WINDOW_PROD&&!stBusy.has(o.id+'discard')){ stBusy.add(o.id+'discard'); run(()=>stationDiscard(o)); } }
       // aviso de cancelamento: só se a ficha de baixo já tinha saído
       if(o.status==='cancelado'&&pr.prod&&!pr.cancel&&t-(o.statusAt||0)<=ST_WINDOW_PROD&&!stBusy.has(o.id+'cancel')){ stBusy.add(o.id+'cancel'); run(()=>stationCancel(o)); }
     }
   }
+}
+async function stationDiscard(o){
+  await patch('orders',o.id,{printed:{...(o.printed||{}),discard:now()}});
+  const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Nao produzir '+orderNum(o)+'</title><style>'+SLIP_CSS+'</style></head><body><div class="slip"><div class="s-h">SALEM FLORICULTURA</div><div class="s-b">*** NAO PRODUZIR ***</div><div class="s-n">'+orderNum(o)+'</div><div class="s-v s-big" style="text-align:center">NAO PASSA PELA PRODUCAO</div><div class="s-f">Descarte a ficha antiga<br>e retire do quadro.<br>Nao precisa produzir.</div><div class="s-f small">'+fT(now())+'</div></div><script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>';
+  const f=document.createElement('iframe'); f.style.cssText='position:fixed;width:0;height:0;border:0;visibility:hidden'; f.srcdoc=html; document.body.appendChild(f); setTimeout(()=>f.remove(),20000);
+  stLast='nao produzir '+orderNum(o)+' às '+fT(now());
 }
 async function stationCancel(o){
   await patch('orders',o.id,{printed:{...(o.printed||{}),cancel:now()}});
@@ -194,9 +202,11 @@ function newOrderWatch(){
   if(!me||!loaded.orders||webBusy||!(me.role==='producao'||STATION==='baixo')){ return; }
   const ids=new Set(arr('orders').filter(o=>!o.skipProd&&ST_PROD.includes(o.status)).map(o=>o.id));
   if(seenLib===null){ seenLib=ids; return; }
-  const fresh=[...ids].filter(id=>!seenLib.has(id));
+  const fresh=[...ids].filter(id=>!seenLib.has(id)), prevSet=seenLib;
   seenLib=ids;
   if(fresh.length){ fresh.forEach(id=>{ const o=S.orders[id]; if(o) toast('Novo pedido '+orderNum(o)); }); try{ tvAudio(); const prev=tvSnd; tvSnd=true; tvChime(); tvSnd=prev; }catch(e){} }
+  const gone=[...(prevSet||[])].filter(id=>!ids.has(id)&&S.orders[id]&&S.orders[id].skipProd&&S.orders[id].status==='recebido');
+  if(gone.length){ gone.forEach(id=>toast(orderNum(S.orders[id])+' NAO passa mais pela producao. Descarte a ficha e nao produza.')); try{ tvAudio(); const prev=tvSnd; tvSnd=true; tvChime(); tvSnd=prev; }catch(e){} }
 }
 setInterval(newOrderWatch,3000);
 async function stationJob(o,kind){
