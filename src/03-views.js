@@ -29,6 +29,7 @@ function secondary(o){
   if(att&&o.status==='recebido'&&o.type!=='entrega') a.push({a:'d-pick-other',l:'Retirada por outra pessoa'});
   a.push({a:'o-ficha',l:'Ficha do pedido'});
   if(att&&open) a.push({a:'o-cancel',l:'Cancelar pedido'});
+  if(isAdm()) a.push({a:'o-delete',l:'Apagar pedido (teste)'});
   return a;
 }
 function flags(o){

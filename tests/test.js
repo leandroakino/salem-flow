@@ -278,6 +278,36 @@ const mock = `
     await page.waitForFunction(() => { const o = window.__store['orders/o0951']; return o && o.changedAt; });
     const o2 = await page.evaluate(() => window.__store['orders/o0951']); if (o2.status !== 'liberado' || o2.skipProd) throw new Error('edição comum não deveria tirar da produção: ' + o2.status);
   });
+  await step('apagar pedido de teste: só o administrador, com confirmação pelo número', async () => {
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { const st = window.__store; const t = Date.now(); const base = JSON.parse(JSON.stringify(st['orders/o0950']));
+      st['orders/o0960'] = { ...base, id: 'o0960', num: 960, key: 'k960', client: { name: 'Teste Apagar', phone: '92 90000-1111' }, status: 'liberado', skipProd: false, noProd: false, times: { liberadoAt: t - 60000 }, printed: { prod: t - 55000 }, total: 40 };
+      st['orders/o0961'] = { ...base, id: 'o0961', num: 961, key: 'k961', client: { name: 'Com Estoque', phone: '92 90000-2222' }, status: 'liberado', skipProd: false, noProd: false, times: { liberadoAt: t - 60000 }, stockDone: true, stockUsed: { s1: 2 } }; window.__notify(); });
+    await login('Atendimento 1');
+    await page.locator('.ocard', { hasText: '#0960' }).first().click(); await page.waitForSelector('.drawer');
+    if (await page.getByRole('button', { name: /Apagar pedido/ }).count()) throw new Error('atendimento não deve ver "Apagar pedido"');
+    await page.keyboard.press('Escape');
+    await login('Leandro');
+    await page.locator('.ocard', { hasText: '#0961' }).first().click(); await page.waitForSelector('.drawer');
+    await page.getByRole('button', { name: /Apagar pedido/ }).click(); await page.waitForTimeout(500);
+    if (!(await page.evaluate(() => !!window.__store['orders/o0961']))) throw new Error('pedido com baixa de estoque foi apagado');
+    if (/Apagar #0961/.test(await page.locator('#dlg').innerText().catch(() => ''))) throw new Error('pedido com estoque não deveria abrir a confirmação');
+    await page.keyboard.press('Escape');
+    await page.locator('.ocard', { hasText: '#0960' }).first().click(); await page.waitForSelector('.drawer');
+    await page.getByRole('button', { name: /Apagar pedido/ }).click(); await page.waitForSelector('#dlg .sheet');
+    { const tx = await page.locator('#dlg .sheet').innerText(); if (!/Apagar #0960 de vez\?/.test(tx) || !tx.includes('Teste Apagar') || !/não dá para desfazer/.test(tx) || !/ficha já saiu embaixo/.test(tx)) throw new Error('confirmação: ' + tx); }
+    if (process.env.SHOT5) await page.screenshot({ path: process.env.SHOT5 });
+    await page.locator('#askf input').fill('961'); await page.locator('#dlg').getByRole('button', { name: 'Apagar de vez' }).click(); await page.waitForTimeout(500);
+    if (!(await page.evaluate(() => !!window.__store['orders/o0960']))) throw new Error('número errado apagou o pedido');
+    await page.getByRole('button', { name: /Apagar pedido/ }).click(); await page.waitForSelector('#dlg .sheet');
+    await page.locator('#dlg').getByRole('button', { name: 'Cancelar' }).click(); await page.waitForTimeout(300);
+    if (!(await page.evaluate(() => !!window.__store['orders/o0960']))) throw new Error('Cancelar apagou o pedido');
+    await page.getByRole('button', { name: /Apagar pedido/ }).click(); await page.waitForSelector('#dlg .sheet');
+    await page.locator('#askf input').fill('#0960'); await page.locator('#dlg').getByRole('button', { name: 'Apagar de vez' }).click();
+    await page.waitForFunction(() => !window.__store['orders/o0960']);
+    if (!(await page.evaluate(() => Object.keys(window.__store).some(k => k.startsWith('log/') && /Pedido apagado/.test(window.__store[k].act) && /0960/.test(window.__store[k].detail))))) throw new Error('não registrou o log do pedido apagado');
+    await page.waitForTimeout(800); if (await page.locator('.ocard', { hasText: '#0960' }).count()) throw new Error('pedido apagado continua na lista');
+  });
   await step('entregador: pega, entrega e fecha o fluxo', async () => {
     await page.keyboard.press('Escape');
     await page.evaluate(() => {

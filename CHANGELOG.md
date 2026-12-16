@@ -3,6 +3,11 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
+## v1.24 (commit HASH_PENDENTE)
+- Botão "Apagar pedido (teste)" no pedido aberto, só para o administrador, para limpar pedidos de teste sem precisar mexer no banco. Pede para digitar o número do pedido; avisa se a ficha já saiu embaixo e se o pedido consta como pago; bloqueia pedido que movimentou estoque (usar "Cancelar pedido", que devolve o estoque). Cada pedido apagado fica registrado no log geral (quem, cliente e valor).
+- Para pedido de cliente de verdade continua valendo "Cancelar pedido".
+- Novo teste da exclusão (visibilidade só do admin, número errado, cancelar, estoque, log).
+
 ## v1.23 (commit 9919d7e)
 - Corrigido: editar um pedido que já estava com a produção e marcar "Não passa pela produção" só guardava a marcação; o pedido continuava na produção e a estação de baixo reimprimia a ficha como "Pedido alterado". Agora o pedido sai da produção na hora e vai direto para retirada/entrega, com "Sem produção" no histórico (e baixa de estoque dos itens do atendimento, se houver).
 - A impressora de baixo imprime o aviso "NÃO PRODUZIR – Não passa pela produção. Descarte a ficha antiga e retire do quadro" (só se a ficha original já tinha saído). Vale também para o botão "Sem produção" do atendimento. A tela da produção recebe notificação com som.

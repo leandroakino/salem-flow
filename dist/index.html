@@ -243,7 +243,7 @@ body.is-tv #view{max-width:none;padding-left:0;padding-right:0}
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.23';
+const APP_VERSION='1.24';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -566,6 +566,7 @@ function secondary(o){
   if(att&&o.status==='recebido'&&o.type!=='entrega') a.push({a:'d-pick-other',l:'Retirada por outra pessoa'});
   a.push({a:'o-ficha',l:'Ficha do pedido'});
   if(att&&open) a.push({a:'o-cancel',l:'Cancelar pedido'});
+  if(isAdm()) a.push({a:'o-delete',l:'Apagar pedido (teste)'});
   return a;
 }
 function flags(o){
@@ -1462,6 +1463,14 @@ function openFicha(o,note){
 }
 async function waitOrder(id){ for(let k=0;k<40&&!S.orders[id];k++) await new Promise(r=>setTimeout(r,50)); return S.orders[id]; }
 H['o-ficha']=d=>openFicha(ordr(d));
+/* v1.24: só o administrador apaga pedido de verdade (para limpar pedidos de teste). Pedido real: usar "Cancelar pedido". */
+H['o-delete']=async d=>{ const o=ordr(d); if(!isAdm()||!o) return;
+  if((o.stockDone&&o.stockUsed&&!o.stockReturned)||(o.directUsed&&o.directUsed.length&&!o.directReturned)){ toast('Este pedido movimentou o estoque. Use "Cancelar pedido" (devolve o estoque) antes de apagar.',true); return; }
+  const warn=[]; if(o.printed&&o.printed.prod&&!o.printed.cancel) warn.push('<b>A ficha já saiu embaixo.</b> Avise a produção para descartar a ficha de papel: apagar não imprime aviso.'); if(o.pay&&o.pay.status==='pago') warn.push('O pedido consta como <b>pago</b>. Confira que não ficou lançamento em outro lugar.');
+  const v=await ask({title:`Apagar ${orderNum(o)} de vez?`,ok:'Apagar de vez',danger:true,note:`Cliente: ${esc((o.client&&o.client.name)||'—')} · ${money(o.total||0)}<br>Isso <b>não dá para desfazer</b> e não deixa o pedido no histórico. Para um pedido de cliente de verdade, use "Cancelar pedido".${warn.length?'<br><br>'+warn.join('<br>'):''}`,fields:[{id:'n',label:'Digite o número do pedido para confirmar',type:'text',required:true}]});
+  if(!v) return; if(String(v.n).replace(/\D/g,'').replace(/^0+/,'')!==String(o.num)){ toast('O número não confere. Nada foi apagado.',true); return; }
+  await del('orders',o.id); try{ await logEv('Pedido apagado',orderNum(o)+' · '+((o.client&&o.client.name)||'—')+' · '+money(o.total||0),o.id); }catch(e){}
+  closeLayer('drawer'); toast(orderNum(o)+' apagado'); };
 H['o-cancel']=async d=>{ const o=ordr(d); const canBack=(o.stockDone&&o.stockUsed&&!o.stockReturned)||(o.directUsed&&o.directUsed.length&&!o.directReturned); const v=await ask({title:`Cancelar ${orderNum(o)}?`,ok:'Cancelar pedido',danger:true,note:'O pedido não é apagado: fica no histórico como cancelado.',fields:[{id:'reason',label:'Motivo',type:'text',required:true},...(canBack?[{id:'back',label:'Devolver ao estoque os materiais e produtos já baixados',type:'checkbox',value:true}]:[])]}); if(!v) return;
   await oact(o,{status:'cancelado',cancel:{reason:v.reason,by:me.name,at:now()}},'Pedido cancelado',v.reason);
   if(v.back){
