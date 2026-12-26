@@ -355,7 +355,18 @@ async function enforcePw(){ if(!me||pwAsk) return; const u=S.users[me.id]; if(!u
 H.setup=()=>setup();
 H['close-drawer']=()=>closeLayer('drawer');
 H['f-close']=()=>{ closeLayer('form'); FM=null; };
-H['o-open']=d=>openDrawer(d.id);
+H['o-open']=d=>{ if(TVONLY||!me){ if(TVONLY) tvPeek(d.id); return; } openDrawer(d.id); };
+/* v1.25: painel da TV aberto pelo link (sem login) mostra uma janelinha só de leitura, com os mesmos dados do cartão */
+let tvPeekT=null;
+function tvPeek(id){
+  const o=S.orders[id]; if(!o) return;
+  const its=(o.items||[]).filter(i=>!i.direct);
+  const rows=its.length?its.map(i=>`<li><b>${esc(i.qty)}×</b> ${esc(i.name)}${i.desc?`<div class="muted">${esc(i.desc)}</div>`:''}</li>`).join(''):`<li>${esc(prodItemsText(o))}</li>`;
+  const ph=o.photos&&o.photos.length?`<img class="ph" style="max-width:100%;border-radius:12px;margin-top:10px" src="${esc(photoURL(o.photos[0].id))}" alt="Foto de referência">`:'';
+  openLayer('dlg',`<div class="sheet small" role="dialog" aria-modal="true"><h2>${orderNum(o)} <small class="muted">${o.type==='entrega'?'Entrega':'Retirada'}</small></h2><p class="muted">${o.date?fDS(o.date)+' · ':''}${esc(whenLabel(o,'sem horário'))} · ${esc(stLabel(o))}</p><ul class="stack" style="list-style:none;padding:0;margin:10px 0">${rows}</ul>${o.buildNotes?`<p><b>Montagem:</b> ${esc(o.buildNotes)}</p>`:''}${ph}<div class="row" style="margin-top:14px"><button class="btn primary" data-act="tv-peek-x">Fechar</button></div></div>`);
+  clearTimeout(tvPeekT); tvPeekT=setTimeout(()=>closeLayer('dlg'),30000);
+}
+H['tv-peek-x']=()=>{ clearTimeout(tvPeekT); closeLayer('dlg'); };
 H['pf-tog']=()=>{ PF.open=!PF.open; render(true); };
 H['o-new']=d=>{ const F=newF(); if(d.cid&&S.clients[d.cid]){ F.name=S.clients[d.cid].name; F.phone=S.clients[d.cid].phone; } openForm(F); };
 H['o-edit']=d=>openForm(orderToF(ordr(d)));

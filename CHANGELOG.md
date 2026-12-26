@@ -3,6 +3,11 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
+## v1.25 (commit HASH)
+- Corrigido: no painel da TV aberto pelo link (sem login), clicar num pedido dava vários avisos vermelhos "Cannot read properties of undefined (reading 'name')", porque tentava abrir a ficha completa, que precisa de usuário logado.
+- Agora o clique abre uma janelinha só de leitura (pedido, tipo, data/horário, situação, itens, montagem e foto), sem dados do cliente. Fecha no botão ou sozinha em 30 s. Quem está logado continua abrindo a ficha completa.
+- Novo teste do painel da TV sem login (tests/tv-only.js).
+
 ## v1.24 (commit e37bbf2)
 - Botão "Apagar pedido (teste)" no pedido aberto, só para o administrador, para limpar pedidos de teste sem precisar mexer no banco. Pede para digitar o número do pedido; avisa se a ficha já saiu embaixo e se o pedido consta como pago; bloqueia pedido que movimentou estoque (usar "Cancelar pedido", que devolve o estoque). Cada pedido apagado fica registrado no log geral (quem, cliente e valor).
 - Para pedido de cliente de verdade continua valendo "Cancelar pedido".
