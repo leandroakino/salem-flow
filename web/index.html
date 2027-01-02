@@ -101,6 +101,8 @@ tr:last-child td{border-bottom:0}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .kpi b{display:block;font-family:var(--ff-display);font-size:1.55rem;font-variant-numeric:tabular-nums}
 .kpi span{color:var(--muted);font-size:.82rem}
+.an-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}.an-kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}.an-kpi b{font-family:var(--ff-display);font-size:1.6rem;line-height:1.2}.an-kt{font-size:.85rem;color:var(--muted)}.an-ks{font-size:.82rem;color:var(--muted)}.an-d{font-weight:600;white-space:nowrap}.an-d.up{color:var(--s-green)}.an-d.dn{color:var(--s-red)}
+.an-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}.an-svg{width:100%;height:auto;display:block}.an-svg text{font-family:var(--ff-body)}.an-l{font-size:12px;fill:var(--muted)}.an-v{font-size:12px;font-weight:600;fill:var(--ink)}.an-stack{display:flex;height:18px;border-radius:9px;overflow:hidden;background:var(--surface2)}.an-stack i{display:block;height:100%}.an-leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:.9rem}.an-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 .bars{display:flex;flex-direction:column;gap:8px}.bar{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center;font-size:.9rem}
 .bar i{display:block;height:12px;border-radius:6px;background:var(--leaf);min-width:3px}
 .sec{margin-top:22px}.sec>h2{margin-bottom:10px}
@@ -337,7 +339,7 @@ window.SALEM_WEB={sb,db,assets,dl,photoURL,url:SUPABASE_URL,key:SUPABASE_KEY,cre
 <script>
 (async function(){
 'use strict';
-const APP_VERSION='1.25';
+const APP_VERSION='1.26';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1047,7 +1049,84 @@ let DP='mes';
 function periodStart(){ const d=new Date(); d.setHours(0,0,0,0); if(DP==='hoje') return d.getTime(); if(DP==='semana'){ d.setDate(d.getDate()-6); return d.getTime(); } if(DP==='mes'){ d.setDate(1); return d.getTime(); } return 0; }
 function avg(a){ return a.length?a.reduce((x,y)=>x+y,0)/a.length:0; }
 function barsHTML(rows,fmt){ const mx=Math.max(1,...rows.map(r=>r[1])); return `<div class="bars">${rows.map(([l,v,x])=>`<div class="bar"><span>${esc(l)}</span><i style="width:${Math.max(1,v/mx*100)}%"></i><span class="tnum">${fmt(v)}${x?` · ${x}`:''}</span></div>`).join('')||'<span class="muted">Sem dados no período.</span>'}</div>`; }
+/* ---------- análises (só admin, dentro da Gestão) ---------- */
+let DTAB='resumo';
+const dashTabs=()=>`<div class="pillbtns" style="margin:10px 0 4px"><button class="btn ${DTAB==='resumo'?'primary':''}" data-act="dtab" data-v="resumo">Resumo</button><button class="btn ${DTAB==='analises'?'primary':''}" data-act="dtab" data-v="analises">Análises</button></div>`;
+const mShort=v=>v>=1000?(v/1000).toFixed(1).replace('.',',')+' mil':String(Math.round(v));
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+/* gráfico de colunas em SVG: rows=[rótulo,valor,destaque] */
+function colChart(rows,o){ o=o||{};
+  const W=420,H=o.h||180,pl=6,pr=8,pt=22,pb=26,n=rows.length||1, mx=Math.max(1,...rows.map(r=>r[1])), bw=(W-pl-pr)/n, g=Math.min(10,bw*.25), every=Math.ceil(n/(o.maxLabels||12));
+  const fmt=o.fmt||money, sh=o.short||mShort;
+  const bars=rows.map((r,i)=>{ const h=(H-pt-pb)*r[1]/mx, x=pl+i*bw+g/2, y=H-pb-h, cx=x+(bw-g)/2;
+    return `<g><title>${esc(r[0])}: ${esc(fmt(r[1]))}</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(bw-g,1).toFixed(1)}" height="${(r[1]>0?Math.max(h,2):0).toFixed(1)}" rx="3" fill="${r[2]?'var(--s-amber)':'var(--brand)'}" opacity="${r[2]?1:.85}"/>${n<=(o.valuesUpTo||10)&&r[1]>0?`<text x="${cx.toFixed(1)}" y="${(y-5).toFixed(1)}" text-anchor="middle" class="an-v">${esc(sh(r[1]))}</text>`:''}${i%every===0?`<text x="${cx.toFixed(1)}" y="${H-7}" text-anchor="${cx<24?'start':cx>W-24?'end':'middle'}" class="an-l">${esc(r[0])}</text>`:''}</g>`; }).join('');
+  return `<svg class="an-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label||'Gráfico')}"><line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" stroke="var(--line)"/>${bars}</svg>`; }
+/* barra única dividida em partes, com legenda: rows=[rótulo,quantidade] */
+function stackHTML(rows){ rows=rows.filter(r=>r[1]>0); const t=rows.reduce((a,r)=>a+r[1],0); if(!t) return '<span class="muted">Sem dados no período.</span>';
+  const C=['var(--brand)','var(--s-amber)','var(--s-sky)','var(--s-violet)','var(--s-gray)'];
+  return `<div class="an-stack" role="img">${rows.map((r,i)=>`<i style="width:${r[1]/t*100}%;background:${C[i%5]}" title="${esc(r[0])}: ${r[1]}"></i>`).join('')}</div><div class="an-leg">${rows.map((r,i)=>`<span><i style="background:${C[i%5]}"></i>${esc(r[0])} <b>${Math.round(r[1]/t*100)}%</b> <small class="muted">${r[1]}</small></span>`).join('')}</div>`; }
+function viewAnalises(){
+  const O=arr('orders').filter(o=>o.status!=='rascunho'), sold=O.filter(o=>o.status!=='cancelado');
+  if(!sold.length) return '<div class="card" style="margin-top:12px"><p class="muted">Ainda não há pedidos para analisar.</p></div>';
+  const D=864e5, d0=new Date(); d0.setHours(0,0,0,0); const T=d0.getTime();
+  const dayOf=ms=>{ const d=new Date(ms); d.setHours(0,0,0,0); return d.getTime(); };
+  const sumR=(a,b)=>{ const L=sold.filter(o=>o.createdAt>=a&&o.createdAt<b); return {t:L.reduce((x,o)=>x+o.total,0),n:L.length}; };
+  const first=Math.min(...sold.map(o=>o.createdAt));
+  const delta=(a,b,ok)=>{ if(!ok||!(b>0)) return '<span class="an-d muted">sem base para comparar</span>'; const p=Math.round((a-b)/b*100); return `<span class="an-d ${p>=0?'up':'dn'}">${p>=0?'▲':'▼'} ${Math.abs(p)}%</span>`; };
+  // comparações: mês até hoje x mesmo trecho do mês anterior; 7 dias x 7 dias anteriores
+  const M=new Date(T); M.setDate(1); const M0=M.getTime(); const PMd=new Date(M0); PMd.setMonth(PMd.getMonth()-1); const PM0=PMd.getTime();
+  const mAtual=sumR(M0,T+D), mPrev=sumR(PM0,Math.min(PM0+new Date().getDate()*D,M0)), prevFull=first<=PM0+2*D;
+  const w=sumR(T-6*D,T+D), wp=sumR(T-13*D,T-6*D), wpOk=first<=T-13*D;
+  const last30=O.filter(o=>o.createdAt>=T-29*D), canc=last30.filter(o=>o.status==='cancelado').length, sold30=last30.filter(o=>o.status!=='cancelado');
+  const tk=sold30.length?sold30.reduce((a,o)=>a+o.total,0)/sold30.length:0;
+  const rec=sold.filter(o=>o.pay&&o.pay.status!=='pago'), recV=rec.reduce((a,o)=>a+owed(o),0);
+  const K=(t,v,sub)=>`<div class="an-kpi"><span class="an-kt">${t}</span><b>${v}</b><span class="an-ks">${sub}</span></div>`;
+  // gráfico: vendas por dia (30 dias)
+  const perDay=[]; for(let i=29;i>=0;i--){ const a=T-i*D, dd=new Date(a); perDay.push([p2(dd.getDate())+'/'+p2(dd.getMonth()+1),sumR(a,a+D).t,i===0]); }
+  // vendas por semana (segunda a domingo)
+  const wd=(d0.getDay()+6)%7, W0=T-wd*D, perWeek=[]; for(let i=7;i>=0;i--){ const a=W0-i*7*D, b=a+7*D; if(b<=first) continue; const dd=new Date(a); perWeek.push([p2(dd.getDate())+'/'+p2(dd.getMonth()+1),sumR(a,b).t,i===0]); }
+  // vendas por mês
+  const perMonth=[]; { const fm=new Date(first); fm.setDate(1); fm.setHours(0,0,0,0); for(let m=new Date(fm);m.getTime()<=M0;m.setMonth(m.getMonth()+1)){ const a=m.getTime(), e=new Date(m); e.setMonth(e.getMonth()+1); perMonth.push([MES[m.getMonth()]+'/'+String(m.getFullYear()).slice(2)+(a===fm.getTime()&&first>a+2*D?'*':''),sumR(a,e.getTime()).t,a===M0]); } }
+  // média de vendas por dia da semana (considera só os dias em que houve pedido)
+  const dw={}; sold.forEach(o=>{ const k=dayOf(o.createdAt), w_=new Date(k).getDay(); (dw[w_]=dw[w_]||{t:0,ds:new Set()}); dw[w_].t+=o.total; dw[w_].ds.add(k); });
+  const NW=['dom','seg','ter','qua','qui','sex','sáb']; const perDow=[1,2,3,4,5,6,0].filter(k=>dw[k]).map(k=>[NW[k],dw[k].t/dw[k].ds.size,false]);
+  // pedidos por horário
+  const hr={}; sold.forEach(o=>{ const h=new Date(o.createdAt).getHours(); hr[h]=(hr[h]||0)+1; }); const hs=Object.keys(hr).map(Number); const h0=Math.min(...hs), h1=Math.max(...hs); const perHour=[]; for(let h=h0;h<=h1;h++) perHour.push([p2(h)+'h',hr[h]||0,false]);
+  // tipo, canal, pagamento (30 dias)
+  const cnt=(L,f)=>{ const m={}; L.forEach(o=>{ const k=f(o); m[k]=(m[k]||0)+1; }); return Object.entries(m).sort((a,b)=>b[1]-a[1]); };
+  const byType=cnt(sold30,o=>TYPES[o.type]||o.type), byCh=cnt(sold30,o=>CHANNELS[o.channel]||o.channel||'—'), byPay=cnt(sold30,o=>(o.pay&&PAYM[o.pay.method])||'Não informado');
+  // entregadores (30 dias)
+  const dm={}; sold30.filter(o=>o.status==='concluido'&&o.type==='entrega'&&o.delivery&&o.delivery.driver).forEach(o=>{ const k=o.delivery.driver; (dm[k]=dm[k]||{n:0,t:[]}).n++; if(o.delivery.outAt&&o.delivery.doneAt&&o.delivery.doneAt>=o.delivery.outAt) dm[k].t.push(o.delivery.doneAt-o.delivery.outAt); });
+  const drv=Object.entries(dm).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>[k,v.n,v.t.length?'média '+dur(avg(v.t)):'']);
+  // itens mais pedidos (30 dias)
+  const it={}; sold30.forEach(o=>(o.items||[]).forEach(i=>{ const k=String(i.name||'').trim().toUpperCase(); if(k) it[k]=(it[k]||0)+(Number(i.qty)||1); }));
+  const topIt=Object.entries(it).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  // clientes novos x que voltaram (30 dias)
+  const seenBefore=new Set(O.filter(o=>o.createdAt<T-29*D).map(o=>digits(o.client&&o.client.phone))); const ph30=new Set(sold30.map(o=>digits(o.client&&o.client.phone)).filter(Boolean)); let nv=0,rt=0; ph30.forEach(p=>{ if(seenBefore.has(p)) rt++; else nv++; });
+  const C=(t,sub,body)=>`<div class="card"><h3>${t}</h3>${sub?`<p class="muted small" style="margin:2px 0 8px">${sub}</p>`:''}${body}</div>`;
+  return `<div class="an-kpis">
+      ${K('Este mês até hoje',money(mAtual.t),mAtual.n+' pedidos · '+delta(mAtual.t,mPrev.t,prevFull)+(prevFull?' vs mesmo período do mês anterior':''))}
+      ${K('Últimos 7 dias',money(w.t),w.n+' pedidos · '+delta(w.t,wp.t,wpOk)+(wpOk?' vs 7 dias antes':''))}
+      ${K('Ticket médio (30 dias)',money(tk),sold30.length+' pedidos')}
+      ${K('Cancelados (30 dias)',last30.length?Math.round(canc/last30.length*100)+'%':'—',canc+' de '+last30.length+' pedidos')}
+      ${K('A receber',money(recV),rec.length+' pedidos com pagamento pendente')}
+    </div>
+    <div class="an-grid">
+      ${C('Vendas por dia','Últimos 30 dias · o dia de hoje em destaque',colChart(perDay,{maxLabels:8,valuesUpTo:0,label:'Vendas por dia'}))}
+      ${C('Vendas por semana','Semanas de segunda a domingo · a semana em andamento em destaque',colChart(perWeek,{label:'Vendas por semana'}))}
+      ${C('Vendas por mês',perMonth.some(r=>/\*$/.test(r[0]))?'* mês com dados só a partir do início do sistema':'Comparação mês a mês',colChart(perMonth,{label:'Vendas por mês'}))}
+      ${C('Média de vendas por dia da semana','Considera só os dias em que houve pedido',colChart(perDow,{label:'Média por dia da semana'}))}
+      ${C('Horário dos pedidos','Quantidade de pedidos criados em cada hora, no total',colChart(perHour,{fmt:num,short:n=>String(n),valuesUpTo:14,maxLabels:14,label:'Pedidos por horário'}))}
+      ${C('Entrega ou retirada','Últimos 30 dias, por pedidos',stackHTML(byType))}
+      ${C('Canal do pedido','Últimos 30 dias',stackHTML(byCh))}
+      ${C('Forma de pagamento','Últimos 30 dias',stackHTML(byPay))}
+      ${C('Clientes','Últimos 30 dias · quem já tinha pedido antes conta como "voltou"',stackHTML([['Clientes novos',nv],['Clientes que voltaram',rt]]))}
+      ${C('Entregas por entregador','Últimos 30 dias, entregas concluídas',barsHTML(drv,num))}
+      ${C('Itens mais pedidos','Últimos 30 dias, por quantidade',barsHTML(topIt,num))}
+    </div>`;
+}
 function viewDash(){
+  if(DTAB==='analises'&&isAdm()) return `<div class="row between"><h2>Gestão da operação</h2></div>${dashTabs()}${viewAnalises()}`;
   const t0=periodStart(); const O=arr('orders');
   const sold=O.filter(o=>o.status!=='rascunho'&&o.status!=='cancelado');
   const sum=(from)=>{const L=sold.filter(o=>o.createdAt>=from);return {t:L.reduce((a,o)=>a+o.total,0),n:L.length};};
@@ -1067,7 +1146,7 @@ function viewDash(){
   const buys=arr('moves').filter(m=>m.type==='entrada').sort((a,b)=>b.at-a.at).slice(0,8);
   const occ=arr('mural').filter(m=>m.at>=t0).length+arr('orders').reduce((a,o)=>a+((o.history||[]).filter(h=>h.at>=t0&&/problema|diverg|bloque/i.test(h.act)).length),0);
   const K=(v,l)=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
-  return `<div class="row between"><h2>Gestão da operação</h2><div class="row"><div class="pillbtns">${[['hoje','Hoje'],['semana','7 dias'],['mes','Este mês'],['tudo','Tudo']].map(([k,l])=>`<button class="btn sm ${DP===k?'primary':''}" data-act="dp" data-v="${k}">${l}</button>`).join('')}</div></div></div>
+  return `<div class="row between"><h2>Gestão da operação</h2><div class="row"><div class="pillbtns">${[['hoje','Hoje'],['semana','7 dias'],['mes','Este mês'],['tudo','Tudo']].map(([k,l])=>`<button class="btn sm ${DP===k?'primary':''}" data-act="dp" data-v="${k}">${l}</button>`).join('')}</div></div></div>${dashTabs()}
     <div class="sec" style="margin-top:14px"><h2>Vendas</h2><div class="kpis" style="margin-top:10px">${K(money(sd.t),'Hoje · '+sd.n+' pedidos')}${K(money(sw.t),'Últimos 7 dias · '+sw.n+' pedidos')}${K(money(sm.t),'Este mês · '+sm.n+' pedidos')}${K(money(P.length?tot/P.length:0),'Ticket médio no período')}</div>
     <div class="grid2" style="margin-top:12px"><div class="card"><h3>Por canal (período)</h3><div style="margin-top:10px">${barsHTML(Object.entries(byCh).map(([k,v])=>[CHANNELS[k]||k,v]).sort((a,b)=>b[1]-a[1]),money)}</div></div><div class="card"><h3>Por categoria (período)</h3><div style="margin-top:10px">${barsHTML(Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,7),money)}</div></div></div></div>
     <div class="sec"><h2>Produção</h2><div class="kpis" style="margin-top:10px">${K(act.filter(o=>INPROD.includes(o.status)).length,'Na produção')}${K(act.filter(isLate).length,'Atrasados agora')}${K(prodT.length?dur(avg(prodT)):'—','Tempo até receber')}${K(P.filter(o=>!o.skipProd&&o.times&&o.times.recebidoAt).length,'Recebidos da produção')}${K(retr,'Divergências e retrabalhos')}</div></div>
@@ -1688,6 +1767,7 @@ H['pr-edit']=d=>productForm(S.products[d.id]);
 H['u-new']=async()=>{ const v=await ask({title:'Novo usuário',ok:'Criar',fields:[{id:'name',label:'Nome',type:'text',required:true},{id:'role',label:'Perfil',type:'select',options:Object.entries(ROLES).map(([v,l])=>({v,l})),value:'atendimento'}]}); if(v){ await put('users','u'+uid(),{name:v.name,role:v.role,active:true}); await logEv('Usuário criado',v.name+' ('+ROLES[v.role]+')'); } };
 H['u-edit']=async d=>{ const u=S.users[d.id]; const v=await ask({title:'Editar usuário',ok:'Salvar',fields:[{id:'name',label:'Nome',type:'text',required:true,value:u.name},{id:'role',label:'Perfil',type:'select',options:Object.entries(ROLES).map(([v,l])=>({v,l})),value:u.role},{id:'active',label:'Usuário ativo',type:'checkbox',value:u.active!==false}]}); if(!v) return; if(u.id===me.id&&(!v.active||v.role!=='admin')) throw new Error('Você não pode remover o seu próprio acesso de administrador'); await patch('users',u.id,{name:v.name,role:v.role,active:v.active}); await logEv('Usuário alterado',v.name); };
 H.dp=d=>{ DP=d.v; render(true); };
+H.dtab=d=>{ DTAB=d.v==='analises'&&isAdm()?'analises':'resumo'; render(true); };
 H['exp-orders']=()=>{ const t0=periodStart(); return exportCSV('pedidos.csv',[['Nº','Criado em','Cliente','Telefone','Canal','Tipo','Data','Hora','Itens','Produtos','Taxa','Desconto','Total','Pagamento','Situação pgto','Status'],...arr('orders').filter(o=>o.createdAt>=t0).sort((a,b)=>a.num-b.num).map(o=>[o.num,fDT(o.createdAt),o.client.name,o.client.phone,CHANNELS[o.channel],TYPES[o.type],o.date,o.time,itemsText(o),o.sub,o.fee,o.discount,o.total,PAYM[o.pay.method],PAYS[o.pay.status],stLabel(o)])]); };
 H['exp-stock']=()=>exportCSV('estoque.csv',[['Item','Categoria','Código','Unidade','Produção','Reserva','Expositor','Total','Mínimo','Custo','Valor','Fornecedor'],...arr('stock').map(i=>{const q=i.qty||{};return [i.name,i.cat,i.code,i.unit,q.producao||0,q.reserva||0,q.expositor||0,totalQty(i),i.min||0,i.cost||0,round(totalQty(i)*(i.cost||0)),i.supplier];})]);
 H['exp-losses']=()=>exportCSV('perdas.csv',[['Quando','Item','Qtd','Unidade','Local','Motivo','Custo','Quem','Obs.'],...arr('losses').sort((a,b)=>a.at-b.at).map(l=>[fDT(l.at),l.name,l.qty,l.unit,LOC[l.loc],l.motive,l.cost,l.by,l.note])]);

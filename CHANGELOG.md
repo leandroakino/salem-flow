@@ -3,6 +3,13 @@
 Cada atualização publicada ganha um número e fica registrada aqui com o commit correspondente. A versão aparece na tela de login e no menu do usuário.
 Para voltar a uma versão: `git checkout <commit>` (ou peça ao Claude: "voltar para a v1.2").
 
+## v1.26 (commit HASH)
+- Nova aba "Análises" dentro da Gestão, só para o administrador (a Gestão ganhou as abas Resumo e Análises; o Resumo continua igual).
+- Cartões: vendas do mês até hoje e dos últimos 7 dias com ▲/▼ contra o período anterior, ticket médio, % de cancelados e valor a receber.
+- Gráficos: vendas por dia (30 dias), por semana, por mês, média por dia da semana, pedidos por horário; proporções de entrega/retirada, canal, pagamento e clientes novos x que voltaram; entregas por entregador e itens mais pedidos.
+- Desenhado no próprio sistema (sem biblioteca externa) e usa os dados que a tela já carrega: não aumenta o consumo do Supabase.
+- Novo teste da aba (tests/analises.js, com dados simulados).
+
 ## v1.25 (commit b0630f1)
 - Corrigido: no painel da TV aberto pelo link (sem login), clicar num pedido dava vários avisos vermelhos "Cannot read properties of undefined (reading 'name')", porque tentava abrir a ficha completa, que precisa de usuário logado.
 - Agora o clique abre uma janelinha só de leitura (pedido, tipo, data/horário, situação, itens, montagem e foto), sem dados do cliente. Fecha no botão ou sozinha em 30 s. Quem está logado continua abrindo a ficha completa.
